@@ -19,10 +19,8 @@ fn preserves_utf8_and_line_endings_through_all_sources() {
 
         // One byte at a time splits every multibyte character across reads.
         let mut reader = OneByte(text.bytes().map(Ok));
-        let mut joined = String::new();
-        for chunk in iter_markdown(Source::Reader(&mut reader), format, Ocr::default()).unwrap() {
-            joined.push_str(&chunk.unwrap().markdown);
-        }
+        let chunks = iter_markdown(Source::Reader(&mut reader), format, Ocr::default()).unwrap();
+        let joined: String = chunks.map(|chunk| chunk.unwrap().markdown).collect();
         assert_eq!(joined, text);
     }
 }
