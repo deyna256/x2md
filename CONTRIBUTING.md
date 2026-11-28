@@ -70,6 +70,9 @@ or structure.
 
 ## Pull requests
 
+For a pull request linked to an issue, use `#<issue_number>: <action>` as the title.
+Write the action in plain English, for example `#10: stream UTF-8 text files as Markdown`.
+
 Use the [pull request template](.github/pull_request_template.md). Explain the problem, the
 change and how you checked it. Include migration steps for breaking changes. Link the issue
 with `Closes #<number>` when the PR completes it. Keep the description and docs current as you
