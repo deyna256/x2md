@@ -1,18 +1,13 @@
 use self::book::Book;
 use crate::conversion::Chunks;
-use crate::{ConversionError, ConversionWarning, FileFormat, MarkdownChunk, Ocr, OcrMode, Source};
+use crate::{ConversionError, ConversionWarning, FileFormat, MarkdownChunk, Ocr, Source};
 use std::num::NonZeroUsize;
 
 mod book;
 mod text;
 
 pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
-    if ocr.mode == OcrMode::Force {
-        return Err(ConversionError::UnsupportedOcrMode {
-            format: FileFormat::Djvu,
-            mode: ocr.mode,
-        });
-    }
+    ocr.mode.reject_forced(FileFormat::Djvu)?;
     let book = Book::open(source)?;
     let mut has_text = false;
     let pages = (0..book.page_count()).map(move |index| {

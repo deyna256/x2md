@@ -53,6 +53,15 @@ pub enum OcrMode {
     Force,
 }
 
+impl OcrMode {
+    fn reject_forced(self, format: FileFormat) -> Result<(), ConversionError> {
+        match self {
+            Self::Auto | Self::Off => Ok(()),
+            Self::Force => Err(ConversionError::UnsupportedOcrMode { format, mode: self }),
+        }
+    }
+}
+
 /// An empty language list selects the handler's default OCR language.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ocr<'a> {

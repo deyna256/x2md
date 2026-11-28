@@ -1,16 +1,11 @@
 use crate::conversion::Chunks;
-use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, OcrMode, Source};
+use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, Source};
 use encoding_rs::{DecoderResult, UTF_8};
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 
 pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
-    if ocr.mode == OcrMode::Force {
-        return Err(ConversionError::UnsupportedOcrMode {
-            format: FileFormat::Txt,
-            mode: ocr.mode,
-        });
-    }
+    ocr.mode.reject_forced(FileFormat::Txt)?;
     Ok(match source {
         Source::Path(path) => stream(File::open(path).map_err(ConversionError::Read)?),
         Source::Bytes(bytes) => stream(bytes),

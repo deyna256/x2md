@@ -1,5 +1,5 @@
 use crate::conversion::Chunks;
-use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, OcrMode, Source};
+use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, Source};
 use csv::{ReaderBuilder, StringRecord};
 use std::fs::File;
 use std::io::{self, Read};
@@ -9,12 +9,7 @@ pub(crate) fn chunks<'a>(
     format: FileFormat,
     ocr: Ocr<'a>,
 ) -> Result<Chunks<'a>, ConversionError> {
-    if ocr.mode == OcrMode::Force {
-        return Err(ConversionError::UnsupportedOcrMode {
-            format,
-            mode: ocr.mode,
-        });
-    }
+    ocr.mode.reject_forced(format)?;
     let delimiter = if format == FileFormat::Csv {
         b','
     } else {
@@ -77,26 +72,7 @@ fn render_row(fields: &StringRecord, header: bool) -> String {
     let mut row = String::from("|");
     for field in fields {
         row.push(' ');
-        let mut chars = field.char_indices().peekable();
-        while let Some((index, ch)) = chars.next() {
-            match ch {
-                '\r' => {
-                    chars.next_if(|&(_, ch)| ch == '\n');
-                    row.push_str("<br>");
-                }
-                '\n' => row.push_str("<br>"),
-                ' ' if index == 0 || index + 1 == field.len() => row.push_str("&#32;"),
-                '\t' => row.push_str("&#9;"),
-                '&' => row.push_str("&amp;"),
-                '<' => row.push_str("&lt;"),
-                '\\' => row.push_str("&#92;"),
-                '|' | '*' | '_' | '~' | '`' | '[' | ']' => {
-                    row.push('\\');
-                    row.push(ch);
-                }
-                _ => row.push(ch),
-            }
-        }
+        push_cell(&mut row, field);
         row.push_str(" |");
     }
     row.push('\n');
@@ -108,6 +84,29 @@ fn render_row(fields: &StringRecord, header: bool) -> String {
         row.push('\n');
     }
     row
+}
+
+fn push_cell(row: &mut String, field: &str) {
+    let mut chars = field.char_indices().peekable();
+    while let Some((index, ch)) = chars.next() {
+        match ch {
+            '\r' => {
+                chars.next_if(|&(_, ch)| ch == '\n');
+                row.push_str("<br>");
+            }
+            '\n' => row.push_str("<br>"),
+            ' ' if index == 0 || index + 1 == field.len() => row.push_str("&#32;"),
+            '\t' => row.push_str("&#9;"),
+            '&' => row.push_str("&amp;"),
+            '<' => row.push_str("&lt;"),
+            '\\' => row.push_str("&#92;"),
+            '|' | '*' | '_' | '~' | '`' | '[' | ']' => {
+                row.push('\\');
+                row.push(ch);
+            }
+            _ => row.push(ch),
+        }
+    }
 }
 
 // csv-core checks for a BOM only in its first buffer. Keep a split BOM together
