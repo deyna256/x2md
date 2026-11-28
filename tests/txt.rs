@@ -59,6 +59,27 @@ fn emits_complete_text_while_a_character_is_split_between_reads() {
 }
 
 #[test]
+fn preserves_a_whole_file_across_buffer_boundaries() {
+    // The first byte of the emoji is the last byte of the first 64 KiB read.
+    let mut text = "a".repeat(64 * 1024 - 1);
+    text.push_str("📚\r\n");
+    for line in 0..10_000 {
+        text.push_str(&format!("Строка {line}\r\n"));
+    }
+    text.push_str("Конец");
+    let mut file = NamedTempFile::new().unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+
+    let mut joined = String::new();
+    for chunk in iter_markdown(file.path(), FileFormat::Txt, Ocr::default()).unwrap() {
+        joined.push_str(&chunk.unwrap().markdown);
+    }
+    assert_eq!(joined, text);
+    let document = convert(file.path(), FileFormat::Txt, Ocr::default()).unwrap();
+    assert_eq!(document.markdown, text);
+}
+
+#[test]
 fn yields_part_of_a_long_line_and_leaves_the_rest_unread() {
     let long_line = "я".repeat(1_000_000);
     let mut reader = Cursor::new(long_line.as_bytes());
