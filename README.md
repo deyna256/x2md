@@ -41,7 +41,8 @@ before reading input or writing output.
 ## Plain text
 
 Pass `FileFormat::Txt` to preserve the original UTF-8 text, including blank lines
-and line endings. `iter_markdown` and `convert_to` read bounded chunks even when
+and line endings. The handler uses the streaming UTF-8 decoder from `encoding_rs`.
+`iter_markdown` and `convert_to` read bounded chunks even when
 a line spans the entire file. Invalid or truncated UTF-8 produces
 `InvalidDocument` with a zero-based byte offset. `OcrMode::Force` returns
 `UnsupportedOcrMode` before opening or reading the input.

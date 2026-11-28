@@ -111,6 +111,12 @@ fn rejects_invalid_and_truncated_utf8_at_the_original_byte_offset() {
         );
         assert_eq!(output, b"ok");
     }
+
+    let mut reader = "я".as_bytes().chain(&b"abc\xff"[..]);
+    let error = convert(Source::Reader(&mut reader), FileFormat::Txt, Ocr::default()).unwrap_err();
+    assert!(
+        matches!(error, ConversionError::InvalidDocument(reason) if reason.contains("byte 5."))
+    );
 }
 
 #[test]
