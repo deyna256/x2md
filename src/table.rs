@@ -36,23 +36,20 @@ fn rows<'a>(input: impl Read + Send + 'a, delimiter: u8) -> Chunks<'a> {
             first_read: true,
         });
     let mut record = StringRecord::new();
-    let mut done = false;
+    let mut failed = false;
     Box::new(std::iter::from_fn(move || {
-        if done {
+        if failed {
             return None;
         }
         let number = reader.position().record() + 1;
         match reader.read_record(&mut record) {
-            Ok(false) => {
-                done = true;
-                None
-            }
+            Ok(false) => None,
             Ok(true) => Some(Ok(MarkdownChunk {
                 markdown: render_row(&record, number == 1),
                 ..Default::default()
             })),
             Err(error) => {
-                done = true;
+                failed = true;
                 Some(Err(record_error(number, error)))
             }
         }

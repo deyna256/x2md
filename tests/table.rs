@@ -55,21 +55,18 @@ fn preserves_padding_and_quoted_tabs_in_tsv_cells() {
 }
 
 #[test]
-fn reads_the_header_before_consuming_the_whole_document() {
-    let input = format!("a,b\n{}", "0012,word\n".repeat(100_000));
-    let mut reader = Cursor::new(input.as_bytes());
+fn yields_buffered_rows_before_reading_more_input() {
+    let mut tail = Cursor::new(b"3,4\n");
+    let mut reader = b"a,b\n1,2\n".as_slice().chain(&mut tail);
     let mut chunks =
         iter_markdown(Source::Reader(&mut reader), FileFormat::Csv, Ocr::default()).unwrap();
     assert_eq!(
         chunks.next().unwrap().unwrap().markdown,
         "| a | b |\n| --- | --- |\n"
     );
-    assert_eq!(
-        chunks.next().unwrap().unwrap().markdown,
-        "| 0012 | word |\n"
-    );
+    assert_eq!(chunks.next().unwrap().unwrap().markdown, "| 1 | 2 |\n");
     drop(chunks);
-    assert!(reader.position() < input.len() as u64);
+    assert_eq!(tail.position(), 0);
 }
 
 #[test]
@@ -92,6 +89,19 @@ fn reports_late_record_errors_and_preserves_the_rows_already_written() {
             matches!(err, ConversionError::InvalidDocument(s) if s.contains(reason) && !s.contains("private"))
         );
         assert_eq!(output, b"| a | b |\n| --- | --- |\n| 1 | 2 |\n");
+    }
+}
+
+#[test]
+fn iterator_stops_after_an_invalid_record() {
+    for input in [b"a,b\nbad\n3,4".as_slice(), b"a,b\nx,\xff\n3,4"] {
+        let mut chunks = iter_markdown(input, FileFormat::Csv, Ocr::default()).unwrap();
+        assert!(chunks.next().unwrap().is_ok());
+        assert!(matches!(
+            chunks.next(),
+            Some(Err(ConversionError::InvalidDocument(_)))
+        ));
+        assert!(chunks.next().is_none());
     }
 }
 
