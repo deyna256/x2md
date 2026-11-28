@@ -1,16 +1,17 @@
 //! Native Markdown conversion. The caller supplies the input format and owns the output.
-//! This version defines the API; built-in format handlers will be added separately.
+//! DjVu conversion reads the embedded text layer one page at a time.
 
 //! ```no_run
 //! use std::{io::Write, path::Path};
 //! use x2md::{convert_to, ConversionError, ConversionReport, FileFormat, Ocr};
 //!
 //! fn convert_job(input: &Path, output: &mut impl Write) -> Result<ConversionReport, ConversionError> {
-//!     convert_to(input, FileFormat::Pdf, Ocr::default(), output)
+//!     convert_to(input, FileFormat::Djvu, Ocr::default(), output)
 //! }
 //! ```
 
 mod conversion;
+mod djvu;
 mod error;
 
 use std::borrow::Cow;

@@ -5,4 +5,15 @@ edition = "2024"
 license = "MIT"
 description = "Convert documents and ebooks to Markdown"
 repository = "https://github.com/deyna256/x2md"
-include = ["/src/*.rs", "/tests/*.rs", "/README.md", "/LICENSE"]
+include = ["/src/**/*.rs", "/tests/*.rs", "/tests/fixtures/**", "/README.md", "/LICENSE"]
+
+[dependencies]
+djvu-rs = "0.46.0"
+
+[target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies]
+cap-fs-ext = "4.0.3"
+cap-std = "4.0.3"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

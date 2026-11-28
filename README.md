@@ -1,7 +1,7 @@
 # x2md
 
 x2md is a Rust library for converting documents and ebooks to Markdown. A worker can
-link the crate directly. The API is in development. Built-in format handlers are planned.
+link the crate directly. DjVu is the first supported format.
 
 ## Rust API
 
@@ -18,7 +18,7 @@ use std::path::Path;
 use x2md::{convert_to, ConversionError, ConversionReport, FileFormat, Ocr};
 
 fn convert_job(input: &Path, output: &mut impl Write) -> Result<ConversionReport, ConversionError> {
-    convert_to(input, FileFormat::Pdf, Ocr::default(), output)
+    convert_to(input, FileFormat::Djvu, Ocr::default(), output)
 }
 ```
 
@@ -38,8 +38,33 @@ before reading input or writing output.
 - `convert_many` reads jobs lazily, in order, and stops after the first error. For
   custom error handling or writing large documents, call `convert_to` in a loop.
 
-The API is synchronous and requires only the standard library. In an async worker,
-run conversion on the worker's blocking thread pool.
+## DjVu
+
+The built-in handler uses the Rust crate `djvu-rs`. It loads a self-contained DjVu
+from a path, bytes or a reader, then decodes the embedded text one page at a time.
+Multi-page DjVu documents use the `DIRM` directory. The handler supports version 1
+and reports other versions with `ConversionError::UnsupportedVersion`.
+Pages follow the DjVu directory order. Both `iter_markdown` and `convert_to` stream
+the decoded output. `convert` and each result of `convert_many` collect the same
+text and diagnostics in memory.
+After a DjVu page fails to decode, `iter_markdown` can advance to the next page.
+`convert` and `convert_to` return the first error. A writer keeps any earlier output.
+
+An indirect DjVu needs a path to its index and regular component files beside it.
+The handler opens these files relative to the index directory, with symlinks
+disabled for components. It reads every component while opening the document,
+before yielding a page or writing output. A read error identifies the component.
+Self-contained files also stay in memory. Bundles whose components are stored
+out of directory order require a temporary reordered copy during opening.
+
+`OcrMode::Auto` and `OcrMode::Off` both use the text layer. A page without
+extractable text yields an empty chunk with a `missing_text_layer` warning and
+its one-based page number. `OcrMode::Force` returns `UnsupportedOcrMode` before
+reading the source. OCR language settings have no effect on embedded text.
+
+Text-bearing pages are separated by a blank line.
+
+Conversion is synchronous. In an async worker, run it on the worker's blocking thread pool.
 
 ## Development
 

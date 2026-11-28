@@ -3,11 +3,15 @@ use crate::{
 };
 use std::io::Write;
 
-type Chunks<'a> = Box<dyn Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a>;
+pub(crate) type Chunks<'a> =
+    Box<dyn Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a>;
 type Handler = for<'a> fn(Source<'a>, Ocr<'a>) -> Result<Chunks<'a>, ConversionError>;
 
 fn handler(format: FileFormat) -> Result<Handler, ConversionError> {
-    Err(ConversionError::UnsupportedFormat(format))
+    match format {
+        FileFormat::Djvu => Ok(crate::djvu::chunks),
+        _ => Err(ConversionError::UnsupportedFormat(format)),
+    }
 }
 
 /// Read appendable chunks in order. Each handler chooses its chunk size.

@@ -5,7 +5,15 @@ use std::{error::Error, fmt, io};
 #[non_exhaustive]
 pub enum ConversionError {
     UnsupportedFormat(FileFormat),
-    UnsupportedOcrMode { format: FileFormat, mode: OcrMode },
+    UnsupportedVersion {
+        component: &'static str,
+        found: u8,
+        supported: u8,
+    },
+    UnsupportedOcrMode {
+        format: FileFormat,
+        mode: OcrMode,
+    },
     Read(io::Error),
     Write(io::Error),
     InvalidDocument(String),
@@ -17,6 +25,14 @@ impl fmt::Display for ConversionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedFormat(format) => write!(f, "No handler for {format:?}."),
+            Self::UnsupportedVersion {
+                component,
+                found,
+                supported,
+            } => write!(
+                f,
+                "Unsupported {component} version {found}. Supported version is {supported}."
+            ),
             Self::UnsupportedOcrMode { format, mode } => {
                 write!(f, "{format:?} does not support OCR mode {mode:?}.")
             }

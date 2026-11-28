@@ -1,0 +1,102 @@
+use crate::{ConversionError, Source};
+use djvu_rs::{DjVuDocument, DocError, Document, iff};
+use std::{borrow::Cow, sync::Arc};
+
+mod bundle;
+#[cfg(any(unix, windows, target_os = "wasi"))]
+mod files;
+
+pub(super) enum Book {
+    Bundled(Document),
+    Eager(DjVuDocument),
+}
+
+impl Book {
+    pub(super) fn open(source: Source<'_>) -> Result<Self, ConversionError> {
+        let bytes = match source {
+            #[cfg(any(unix, windows, target_os = "wasi"))]
+            Source::Path(path) => return files::open(&path),
+            #[cfg(not(any(unix, windows, target_os = "wasi")))]
+            Source::Path(path) => Cow::Owned(std::fs::read(path).map_err(ConversionError::Read)?),
+            Source::Bytes(bytes) => Cow::Borrowed(bytes),
+            Source::Reader(reader) => {
+                let mut bytes = Vec::new();
+                reader
+                    .read_to_end(&mut bytes)
+                    .map_err(ConversionError::Read)?;
+                Cow::Owned(bytes)
+            }
+        };
+        Self::parse(bytes, |_| {
+            Err(invalid_document(
+                "Indirect DjVu requires a path to the index and its sibling files.",
+            ))
+        })
+    }
+
+    fn parse(
+        bytes: Cow<'_, [u8]>,
+        open_indirect: impl FnOnce(&[u8]) -> Result<DjVuDocument, ConversionError>,
+    ) -> Result<Self, ConversionError> {
+        let form = iff::parse_form(&bytes).map_err(invalid_document)?;
+        if form.form_type != *b"DJVM" {
+            return DjVuDocument::parse(&bytes)
+                .map(Self::Eager)
+                .map_err(invalid_document);
+        }
+        let mut directories = form.chunks.iter().filter(|c| c.id == *b"DIRM");
+        let dirm = directories
+            .next()
+            .ok_or_else(|| invalid_document("Missing DjVu directory."))?;
+        if directories.next().is_some() {
+            return Err(invalid_document("Multiple DjVu directories."));
+        }
+        let flags = dirm
+            .data
+            .first()
+            .ok_or_else(|| invalid_document("Empty DjVu directory."))?;
+        let version = flags & 0x7f;
+        if version != 1 {
+            return Err(ConversionError::UnsupportedVersion {
+                component: "DjVu DIRM",
+                found: version,
+                supported: 1,
+            });
+        }
+        if flags & 0x80 == 0 {
+            return open_indirect(&bytes).map(Self::Eager);
+        }
+        let reordered = bundle::in_directory_order(&bytes, &form.chunks, dirm.data)?;
+        Document::from_bytes(reordered.unwrap_or_else(|| bytes.into_owned()))
+            .map(Self::Bundled)
+            .map_err(invalid_document)
+    }
+
+    fn document(&self) -> &DjVuDocument {
+        match self {
+            Self::Bundled(doc) => doc.inner(),
+            Self::Eager(doc) => doc,
+        }
+    }
+
+    pub(super) fn page_count(&self) -> usize {
+        self.document().page_count()
+    }
+
+    pub(super) fn page_text(&self, index: usize) -> Result<Option<String>, DocError> {
+        let page = self.document().page(index)?;
+        let layer = if matches!(self, Self::Bundled(_)) && self.page_count() > 1 {
+            // The clone shares bundled bytes and drops its materialized chunks after this read.
+            page.clone().text_layer_shared()?
+        } else {
+            let layer = page.text_layer_shared()?;
+            page.evict_render_cache();
+            layer
+        };
+        Ok(layer.map(|layer| Arc::unwrap_or_clone(layer).text))
+    }
+}
+
+fn invalid_document(reason: impl std::fmt::Display) -> ConversionError {
+    ConversionError::InvalidDocument(reason.to_string())
+}
