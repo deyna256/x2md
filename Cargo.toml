@@ -8,6 +8,7 @@ repository = "https://github.com/deyna256/x2md"
 include = ["/src/**/*.rs", "/tests/*.rs", "/tests/fixtures/**", "/README.md", "/LICENSE"]
 
 [dependencies]
+csv = "1.4"
 djvu-rs = "0.46.0"
 encoding_rs = "0.8.42"
 

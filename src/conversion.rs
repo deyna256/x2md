@@ -5,15 +5,6 @@ use std::io::Write;
 
 pub(crate) type Chunks<'a> =
     Box<dyn Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a>;
-type Handler = for<'a> fn(Source<'a>, Ocr<'a>) -> Result<Chunks<'a>, ConversionError>;
-
-fn handler(format: FileFormat) -> Result<Handler, ConversionError> {
-    match format {
-        FileFormat::Txt => Ok(crate::txt::chunks),
-        FileFormat::Djvu => Ok(crate::djvu::chunks),
-        _ => Err(ConversionError::UnsupportedFormat(format)),
-    }
-}
 
 /// Read appendable chunks in order. Each handler chooses its chunk size.
 pub fn iter_markdown<'a>(
@@ -22,8 +13,12 @@ pub fn iter_markdown<'a>(
     ocr: Ocr<'a>,
 ) -> Result<impl Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a, ConversionError>
 {
-    let read_chunks = handler(format)?;
-    read_chunks(source.into(), ocr)
+    match format {
+        FileFormat::Csv | FileFormat::Tsv => crate::table::chunks(source.into(), format, ocr),
+        FileFormat::Txt => crate::txt::chunks(source.into(), ocr),
+        FileFormat::Djvu => crate::djvu::chunks(source.into(), ocr),
+        _ => Err(ConversionError::UnsupportedFormat(format)),
+    }
 }
 
 /// Collect one document in memory.

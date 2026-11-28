@@ -1,7 +1,7 @@
 # x2md
 
 x2md is a Rust library for converting documents and ebooks to Markdown. A worker can
-link the crate directly. It supports DjVu and UTF-8 plain text.
+link the crate directly. It supports DjVu, UTF-8 plain text, CSV and TSV.
 
 ## Rust API
 
@@ -37,6 +37,18 @@ before reading input or writing output.
 - `convert` collects a complete `MarkdownDocument` in memory.
 - `convert_many` reads jobs lazily, in order, and stops after the first error. For
   custom error handling or writing large documents, call `convert_to` in a loop.
+
+## CSV and TSV
+
+Use `FileFormat::Csv` for commas and `FileFormat::Tsv` for tabs. The handler
+reads UTF-8 and uses the first record as the table header. Quoting follows the
+Rust `csv` crate for both formats. Empty fields and leading zeros are preserved.
+A line break inside a quoted field becomes `<br>` in the Markdown cell.
+
+`iter_markdown` yields the header with its separator, then one row per record.
+Memory use depends on record size. Empty input yields no table. Invalid UTF-8
+or a different number of fields produces `InvalidDocument` with the record
+number. `OcrMode::Force` returns `UnsupportedOcrMode` before reading the input.
 
 ## Plain text
 

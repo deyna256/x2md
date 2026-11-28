@@ -13,6 +13,7 @@
 mod conversion;
 mod djvu;
 mod error;
+mod table;
 mod txt;
 
 use std::borrow::Cow;
@@ -33,6 +34,8 @@ pub enum FileFormat {
     Epub,
     Pdf,
     Djvu,
+    Csv,
+    Tsv,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
