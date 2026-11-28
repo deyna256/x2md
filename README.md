@@ -62,7 +62,11 @@ extractable text yields an empty chunk with a `missing_text_layer` warning and
 its one-based page number. `OcrMode::Force` returns `UnsupportedOcrMode` before
 reading the source. OCR language settings have no effect on embedded text.
 
-Text-bearing pages are separated by a blank line.
+Text-bearing pages are separated by a blank line. A word split at a hyphen is
+rejoined only when the same page contains the intact spelling, with a hyphenated
+spelling taking precedence. When an adjacent operator (such as `=`, `+` or `≤`)
+indicates a math expression, the handler preserves its spelling and spacing. Blank lines
+separate paragraphs for CR, LF and CRLF line endings.
 
 Conversion is synchronous. In an async worker, run it on the worker's blocking thread pool.
 

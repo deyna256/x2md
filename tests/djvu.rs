@@ -12,11 +12,11 @@ const BOOK: &[u8] = include_bytes!("fixtures/djvu/book.djvu");
 const REORDERED: &[u8] = include_bytes!("fixtures/djvu/reordered.djvu");
 const LAST_PAGE: &[u8] = include_bytes!("fixtures/djvu/indirect/last.djvu");
 const FIRST: &str =
-    "Это природно-ресурсный район. Другой природно- ресурсный район. Здесь экономика. Эконо- мика.";
+    "Это природно-ресурсный район. Другой природно-ресурсный район. Здесь экономика. Экономика.";
 const LAST: &str = "Последняя страница.";
 
 #[test]
-fn reports_pages_and_warnings_in_directory_order() {
+fn reports_directory_pages_and_repairs_only_attested_words() {
     let ocr = Ocr {
         mode: OcrMode::Off,
         languages: &[Language::Russian],
