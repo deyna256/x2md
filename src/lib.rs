@@ -13,6 +13,7 @@
 mod conversion;
 mod djvu;
 mod error;
+mod txt;
 
 use std::borrow::Cow;
 use std::io::Read;

@@ -9,6 +9,7 @@ type Handler = for<'a> fn(Source<'a>, Ocr<'a>) -> Result<Chunks<'a>, ConversionE
 
 fn handler(format: FileFormat) -> Result<Handler, ConversionError> {
     match format {
+        FileFormat::Txt => Ok(crate::txt::chunks),
         FileFormat::Djvu => Ok(crate::djvu::chunks),
         _ => Err(ConversionError::UnsupportedFormat(format)),
     }
