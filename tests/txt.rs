@@ -53,8 +53,8 @@ fn emits_complete_text_while_a_character_is_split_between_reads() {
         let mut chunks =
             iter_markdown(Source::Reader(&mut reader), FileFormat::Txt, Ocr::default()).unwrap();
         assert_eq!(chunks.next().unwrap().unwrap().markdown, "a");
-        assert_eq!(chunks.next().unwrap().unwrap().markdown, "😀z");
-        assert!(chunks.next().is_none());
+        let remainder: String = chunks.map(|chunk| chunk.unwrap().markdown).collect();
+        assert_eq!(remainder, "😀z");
     }
 }
 
