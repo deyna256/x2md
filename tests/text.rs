@@ -4,33 +4,27 @@ use x2md::{ConversionError, FileFormat, Ocr, OcrMode, Source, convert, convert_t
 
 #[test]
 fn preserves_utf8_and_line_endings_through_all_sources() {
-    let text = "\u{feff}Глава\r\n\r\nвторая\rтретья\n\nбез переноса";
+    let text = "\u{feff}# Глава 📚\r\n\r\n- вторая  \rтретья\n\nбез переноса";
     let mut file = NamedTempFile::new().unwrap();
     file.write_all(text.as_bytes()).unwrap();
 
-    let document = convert(file.path(), FileFormat::Txt, Ocr::default()).unwrap();
-    assert_eq!(document.markdown, text);
-    assert_eq!(document.report.source_format, FileFormat::Txt);
+    for format in [FileFormat::Txt, FileFormat::Markdown] {
+        let document = convert(file.path(), format, Ocr::default()).unwrap();
+        assert_eq!(document.markdown, text);
+        assert_eq!(document.report.source_format, format);
 
-    let mut output = Vec::new();
-    convert_to(
-        text.as_bytes(),
-        FileFormat::Txt,
-        Ocr::default(),
-        &mut output,
-    )
-    .unwrap();
-    assert_eq!(output, text.as_bytes());
+        let mut output = Vec::new();
+        convert_to(text.as_bytes(), format, Ocr::default(), &mut output).unwrap();
+        assert_eq!(output, text.as_bytes());
 
-    // One byte at a time splits every multibyte character across reads.
-    let mut reader = OneByte(text.bytes().map(Ok));
-    let mut joined = String::new();
-    for chunk in
-        iter_markdown(Source::Reader(&mut reader), FileFormat::Txt, Ocr::default()).unwrap()
-    {
-        joined.push_str(&chunk.unwrap().markdown);
+        // One byte at a time splits every multibyte character across reads.
+        let mut reader = OneByte(text.bytes().map(Ok));
+        let mut joined = String::new();
+        for chunk in iter_markdown(Source::Reader(&mut reader), format, Ocr::default()).unwrap() {
+            joined.push_str(&chunk.unwrap().markdown);
+        }
+        assert_eq!(joined, text);
     }
-    assert_eq!(joined, document.markdown);
 }
 
 struct OneByte<I>(I);
@@ -141,21 +135,21 @@ fn retries_interrupted_reads_and_stops_after_a_read_error() {
 
 #[test]
 fn accepts_empty_text_and_rejects_forced_ocr_before_opening_a_file() {
-    assert_eq!(
-        convert(b"".as_slice(), FileFormat::Txt, Ocr::default())
-            .unwrap()
-            .markdown,
-        ""
-    );
     let ocr = Ocr {
         mode: OcrMode::Force,
         ..Default::default()
     };
-    assert!(matches!(
-        convert("missing.txt", FileFormat::Txt, ocr),
-        Err(ConversionError::UnsupportedOcrMode {
-            format: FileFormat::Txt,
-            mode: OcrMode::Force
-        })
-    ));
+    for format in [FileFormat::Txt, FileFormat::Markdown] {
+        assert_eq!(
+            convert(b"".as_slice(), format, Ocr::default())
+                .unwrap()
+                .markdown,
+            ""
+        );
+        assert!(matches!(
+            convert("missing", format, ocr),
+            Err(ConversionError::UnsupportedOcrMode { format: rejected, mode: OcrMode::Force })
+                if rejected == format
+        ));
+    }
 }
