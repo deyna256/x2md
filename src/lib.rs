@@ -13,8 +13,10 @@
 mod conversion;
 mod djvu;
 mod docx;
+mod epub;
 mod error;
 mod html;
+mod package;
 mod table;
 mod text;
 

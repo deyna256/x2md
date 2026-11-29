@@ -1295,6 +1295,7 @@ dependencies = [
  "htmd",
  "mt-omml",
  "mt-tex",
+ "percent-encoding",
  "roxmltree",
  "tempfile",
  "thiserror",

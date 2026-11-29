@@ -1,8 +1,8 @@
 # x2md
 
 x2md is a Rust library for converting documents and ebooks to Markdown. A worker can
-link the crate directly. It supports DjVu, DOCX, HTML, Markdown, plain text, CSV
-and TSV.
+link the crate directly. It supports DjVu, DOCX, EPUB, HTML, Markdown, plain
+text, CSV and TSV.
 
 ## Rust API
 
@@ -111,6 +111,27 @@ and 128 levels of DOM nesting. Base URL expansion can add at most 32 MiB to
 link destinations. Exceeding a limit, invalid UTF-8, or null bytes produces an
 `InvalidDocument` error.
 `OcrMode::Force` returns `UnsupportedOcrMode` before reading the input.
+
+## EPUB
+
+Use `FileFormat::Epub` for an EPUB 2 or 3 book with UTF-8 XHTML chapters. The
+handler opens the first package document in `META-INF/container.xml` and reads
+local HTML chapters in `spine` order, including non-linear entries. It does not
+sort filenames or follow the navigation table. Chapters use the HTML renderer;
+external resources are never fetched.
+
+`iter_markdown` and `convert_to` process one chapter at a time, with a blank
+line between non-empty chapters. An unreadable chapter produces an
+`epub_skipped_chapter` warning with its position in the spine. A non-empty
+spine with no readable chapters returns `InvalidDocument`; a readable empty
+chapter is not an error. CSS, SVG spine entries, manifest fallbacks, and DRM are
+not supported. Images are not exported and links between chapters are not
+rewritten to anchors in the resulting Markdown.
+
+A path or byte slice avoids copying the ZIP. `Source::Reader` buffers up to
+128 MiB of archive data for seeking. Each index XML part is limited to 4 MiB,
+each chapter to 8 MiB, and total chapter input and Markdown output to 128 MiB
+each. `OcrMode::Force` is rejected before reading input.
 
 ## Markdown and plain text
 

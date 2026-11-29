@@ -85,7 +85,7 @@ fn bounds_growth_from_reusing_a_large_base_url() {
 
 #[test]
 fn keeps_bare_pre_indentation_in_a_fenced_code_block() {
-    let html = b"<p>Before</p><pre>one\n    two\nthree</pre><p>After</p>";
+    let html = b"<p>Before</p><pre>one\n    <i>two</i>\n<strong>three</strong></pre><p>After</p>";
     let doc = convert(html.as_slice(), FileFormat::Html, Ocr::default()).unwrap();
     assert_eq!(
         doc.markdown,
