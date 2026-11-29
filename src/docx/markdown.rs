@@ -1,4 +1,5 @@
 use super::{PACKAGE_R, images::ExportImage, invalid};
+use crate::markdown::{escape_paragraph_start, push_destination, push_text};
 use crate::{ConversionError, ConversionWarning, MarkdownChunk};
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
@@ -114,7 +115,7 @@ pub(super) fn render(
             } else if list {
                 markdown.push_str(marker);
             } else {
-                escape_paragraph_start(&mut text);
+                escape_paragraph_start(&mut text, 0);
             }
             markdown.push_str(text.trim_end_matches('\n'));
             previous_list = list;
@@ -421,59 +422,6 @@ fn push_description(out: &mut String, text: &str) {
             out.push(' ');
         }
         push_text(out, word);
-    }
-}
-
-fn push_text(out: &mut String, text: &str) {
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '\\' => out.push_str("&#92;"),
-            '\t' => out.push_str("&#9;"),
-            '\r' | '\n' => out.push_str("<br>"),
-            '|' | '[' | ']' | '*' | '_' | '`' | '~' | '#' | '$' | '!' => {
-                out.push('\\');
-                out.push(c);
-            }
-            _ => out.push(c),
-        }
-    }
-}
-
-fn push_destination(out: &mut String, destination: &str) {
-    for c in destination.chars() {
-        match c {
-            '(' | ')' => {
-                out.push('\\');
-                out.push(c);
-            }
-            ' ' => out.push_str("%20"),
-            '<' => out.push_str("%3C"),
-            '>' => out.push_str("%3E"),
-            '\\' => out.push_str("%5C"),
-            '|' => out.push_str("%7C"),
-            '&' => out.push_str("&amp;"),
-            _ => out.push(c),
-        }
-    }
-}
-
-fn escape_paragraph_start(text: &mut String) {
-    let start = text.len() - text.trim_start_matches(' ').len();
-    let trimmed = &text[start..];
-    if trimmed.starts_with(['+', '-']) {
-        text.insert(start, '\\');
-    } else {
-        let digits = trimmed.bytes().take_while(u8::is_ascii_digit).count();
-        if (1..=9).contains(&digits) && matches!(trimmed.as_bytes().get(digits), Some(b'.' | b')'))
-        {
-            text.insert(start + digits, '\\');
-        }
-    }
-    if start >= 4 {
-        text.replace_range(..1, "&#32;");
     }
 }
 

@@ -1,13 +1,9 @@
 use crate::conversion::Chunks;
-use crate::package::{self, invalid};
+use crate::package::{self, images::SaveImage, invalid};
 use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, Source};
-use std::io::{self, Read};
-use zip::result::ZipError;
 
 mod images;
 mod markdown;
-
-pub(crate) type SaveImage<'a> = dyn FnMut(&str, &mut dyn Read) -> io::Result<String> + 'a;
 
 const MAIN: &str = "word/document.xml";
 const STYLES: &str = "word/styles.xml";
@@ -56,8 +52,4 @@ pub(crate) fn chunk(
             .as_mut()
             .map(|export| export as &mut images::ExportImage<'_>),
     )
-}
-
-fn zip_error(part: &str, error: ZipError) -> ConversionError {
-    package::zip_error("DOCX", part, error)
 }

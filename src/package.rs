@@ -4,6 +4,8 @@ use std::fs::File;
 use std::io::{BufReader, Cursor, ErrorKind, Read, Seek};
 use zip::{ZipArchive, result::ZipError};
 
+pub(crate) mod images;
+
 const MAX_READER_BYTES: u64 = 128 << 20;
 
 trait PackageInput: Read + Seek + Send {}
@@ -92,7 +94,7 @@ pub(crate) fn parse<'a>(
     })
 }
 
-pub(crate) fn zip_error(format: &str, part: &str, error: ZipError) -> ConversionError {
+fn zip_error(format: &str, part: &str, error: ZipError) -> ConversionError {
     match error {
         ZipError::Io(e)
             if !matches!(e.kind(), ErrorKind::UnexpectedEof | ErrorKind::InvalidData) =>

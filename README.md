@@ -1,8 +1,8 @@
 # x2md
 
 x2md is a Rust library for converting documents and ebooks to Markdown. A worker can
-link the crate directly. It supports DjVu, DOCX, EPUB, HTML, Markdown, plain
-text, CSV and TSV.
+link the crate directly. It supports DjVu, DOCX, EPUB, HTML, Markdown, ODT,
+plain text, CSV and TSV.
 
 ## Rust API
 
@@ -83,6 +83,36 @@ one million nodes per XML part, and 64 MiB of Markdown. The handler returns one
 chunk after parsing and rendering. Invalid ZIP or XML returns `InvalidDocument`;
 a valid empty body succeeds. `OcrMode::Force` returns `UnsupportedOcrMode` before
 reading the input.
+
+## ODT
+
+Use `FileFormat::Odt` for a packaged OpenDocument Text file from Writer. The
+handler reads the text body in order, including headings, bulleted and numbered
+lists, links, tables, and the stored table of contents. Additional paragraphs
+and nested lists stay in their original list item. Standalone numbered paragraphs
+keep their text, without recreating their counters. Custom counters and
+continuations across lists are simplified. The first table row becomes the
+Markdown header. Repeated rows and cells expand in place,
+and covered cells keep their column positions but do not retain spans.
+
+Named and automatic styles supply bold, italic, superscript and subscript.
+The handler preserves visible field values but omits fields marked hidden.
+MathML in the body and in local embedded formula parts becomes inline LaTeX.
+Unsupported objects leave a marker and an `odt_object_unsupported` warning.
+The handler does not include headers, footers, comments or footnotes, or fetch
+linked content. Unsafe links keep their label and produce a warning.
+
+Use `convert_odt_to_with_images` to save embedded PNGs from `Pictures/` without
+re-encoding, with the same callback and limits as DOCX. The other conversion
+functions keep only image descriptions, when available.
+
+ODT returns one chunk. A path or byte slice avoids copying the ZIP archive;
+`Source::Reader` buffers up to 128 MiB for seeking. The handler checks the
+package media type and text body and rejects spreadsheets and presentations.
+Limits are 32 MiB for `content.xml`, 4 MiB per supporting XML part, 1 MiB per
+formula, one million nodes per ODT XML part, 128 levels in the body, and 64 MiB
+of Markdown. A valid empty document succeeds. `OcrMode::Force` is rejected
+before reading the input.
 
 ## CSV and TSV
 
