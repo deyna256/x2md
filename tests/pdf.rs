@@ -1,5 +1,5 @@
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use x2md::{
     ConversionError, FileFormat, Language, Ocr, OcrMode, Source, convert, convert_to, iter_markdown,
 };
@@ -173,9 +173,7 @@ fn an_illustration_preserves_native_markdown() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn opening_a_pdf_skips_unreferenced_stream_contents() {
-    use std::io::{Seek, SeekFrom, Write};
-
+fn opening_a_pdf_skips_the_attachment() {
     fn bytes_read_by_thread() -> u64 {
         std::fs::read_to_string("/proc/thread-self/io")
             .unwrap()
@@ -186,30 +184,19 @@ fn opening_a_pdf_skips_unreferenced_stream_contents() {
             .unwrap()
     }
 
-    const STREAM_SIZE: u64 = 16 << 20;
-    let start = MIXED.windows(6).position(|b| b == b"\nxref\n").unwrap() + 1;
-    let mut file = tempfile::NamedTempFile::new().unwrap();
-    file.write_all(&MIXED[..start]).unwrap();
-    writeln!(file, "15 0 obj\n<< /Length {STREAM_SIZE} >>\nstream").unwrap();
-    file.seek(SeekFrom::Current(STREAM_SIZE as i64)).unwrap();
-    writeln!(file, "\nendstream\nendobj").unwrap();
-    let offset = file.stream_position().unwrap();
-    let trailer = std::str::from_utf8(&MIXED[start..]).unwrap();
-    let trailer = trailer.split_once("startxref").unwrap().0;
-    let trailer = trailer
-        .replace("0 15\n", "0 16\n")
-        .replace("/Size 15", "/Size 16");
-    let trailer = trailer.replace("trailer\n", &format!("{start:010} 00000 n \ntrailer\n"));
-    writeln!(file, "{trailer}startxref\n{offset}\n%%EOF").unwrap();
-
+    let directory = tempfile::tempdir().unwrap();
+    let large = with_attachment(Path::new("tests/fixtures/pdf/mixed.pdf"), directory.path());
     let before = bytes_read_by_thread();
     let ocr = Ocr {
         mode: OcrMode::Off,
         ..Ocr::default()
     };
-    let pages = iter_markdown(file.path(), FileFormat::Pdf, ocr).unwrap();
+    let pages = iter_markdown(&large, FileFormat::Pdf, ocr).unwrap();
     let bytes = bytes_read_by_thread() - before;
-    assert!(bytes < STREAM_SIZE, "opening the PDF read {bytes} bytes");
+    assert!(
+        bytes < ATTACHMENT_SIZE,
+        "opening the PDF read {bytes} bytes"
+    );
     let expected = convert(MIXED, FileFormat::Pdf, ocr).unwrap();
     let pages = pages.collect::<Result<Vec<_>, _>>().unwrap();
     assert_eq!(pages.len(), 4);
@@ -274,15 +261,26 @@ fn reports_when_page_extraction_can_lose_document_tags() {
     assert!(small.report.warnings.is_empty());
 
     let directory = tempfile::tempdir().unwrap();
-    let attachment = directory.path().join("attachment.bin");
+    let large = with_attachment(&source, directory.path());
+    let document = convert(&large, FileFormat::Pdf, ocr).unwrap();
+    assert!(document.markdown.contains("A section heading"));
+    assert_eq!(document.report.warnings.len(), 1);
+    assert_eq!(document.report.warnings[0].code, "pdf_structure_tags");
+    assert_eq!(document.report.warnings[0].page, None);
+}
+
+const ATTACHMENT_SIZE: u64 = 16 << 20;
+
+fn with_attachment(source: &Path, directory: &Path) -> PathBuf {
+    let attachment = directory.join("attachment.bin");
     std::fs::File::create(&attachment)
         .unwrap()
-        .set_len(9 << 20)
+        .set_len(ATTACHMENT_SIZE)
         .unwrap();
-    let large = directory.path().join("large.pdf");
+    let large = directory.join("large.pdf");
     assert!(
         std::process::Command::new("qpdf")
-            .arg(&source)
+            .arg(source)
             .args(["--compress-streams=n", "--add-attachment"])
             .arg(attachment)
             .arg("--")
@@ -291,10 +289,6 @@ fn reports_when_page_extraction_can_lose_document_tags() {
             .unwrap()
             .success()
     );
-    assert!(large.metadata().unwrap().len() > 8 << 20);
-    let document = convert(&large, FileFormat::Pdf, ocr).unwrap();
-    assert!(document.markdown.contains("A section heading"));
-    assert_eq!(document.report.warnings.len(), 1);
-    assert_eq!(document.report.warnings[0].code, "pdf_structure_tags");
-    assert_eq!(document.report.warnings[0].page, None);
+    assert!(large.metadata().unwrap().len() >= ATTACHMENT_SIZE);
+    large
 }

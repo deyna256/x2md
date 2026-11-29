@@ -129,11 +129,8 @@ fn is_blank(image: &mut File) -> Result<bool, png::DecodingError> {
 
 pub(super) fn page_text(command: &mut Command, page: usize) -> Result<String, ConversionError> {
     let output = checked(command, page)?;
-    utf8(output, &command.get_program().to_string_lossy(), page)
-}
-
-fn utf8(output: Output, tool: &str, page: usize) -> Result<String, ConversionError> {
     String::from_utf8(output.stdout).map_err(|_| {
+        let tool = command.get_program().to_string_lossy();
         ConversionError::BackendFailed(format!("{tool} returned invalid UTF-8 on PDF page {page}."))
     })
 }
