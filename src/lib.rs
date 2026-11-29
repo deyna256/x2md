@@ -13,7 +13,13 @@
 mod conversion;
 mod djvu;
 mod docx;
+mod epub;
 mod error;
+mod html;
+mod markdown;
+mod odt;
+mod package;
+mod pdf;
 mod table;
 mod text;
 
@@ -23,11 +29,12 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
 pub use conversion::{
-    convert, convert_docx_to_with_images, convert_many, convert_to, iter_markdown,
+    convert, convert_docx_to_with_images, convert_many, convert_odt_to_with_images, convert_to,
+    iter_markdown,
 };
 pub use error::ConversionError;
 
-/// Input formats known to x2md. A missing handler returns `UnsupportedFormat`.
+/// Input formats supported by x2md.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum FileFormat {
@@ -39,6 +46,8 @@ pub enum FileFormat {
     Djvu,
     Csv,
     Tsv,
+    Html,
+    Odt,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

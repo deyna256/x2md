@@ -1,5 +1,13 @@
 name: CI
-on: [push, pull_request, workflow_call]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -9,13 +17,42 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RUSTUP_TOOLCHAIN: stable
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: rustup component add rustfmt clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      - run: just ci
+      - run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils tesseract-ocr-eng tesseract-ocr
+      - name: Verify the installed tessdata_fast model
+        run: |
+          model=$(dpkg -L tesseract-ocr-eng | grep '/eng.traineddata$')
+          echo "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  $model" | sha256sum --check
+      - name: Install PDFium for the large-scan test
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/pdfium-linux-x64.tgz -o pdfium.tgz
+          echo "e1c3ce6e270cb5e0c20816b379ad9f2c1309972697c505f508de92bf5e7d6659  pdfium.tgz" | sha256sum --check
+          tar -xzf pdfium.tgz lib/libpdfium.so
+      - run: just lint test
+      - if: github.ref == 'refs/heads/main'
+        run: just build
+      - name: Check PDF launcher paths under systemd
+        run: |
+          sudo systemctl start "user@$(id -u).service"
+          XDG_RUNTIME_DIR="/run/user/$(id -u)" bash tests/convert-pdf.sh
+      - run: cargo test --locked --lib --test pdf renders_large_jpx -- --ignored
+        env:
+          LD_LIBRARY_PATH: ${{ runner.temp }}/lib
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+      - run: cargo test --locked --target wasm32-unknown-unknown --test wasm_pdf
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
       - run: just publish-check

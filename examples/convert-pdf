@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Run one isolated Linux PDF job and publish its Markdown only on success.
+set -euo pipefail
+if (( $# < 2 )); then
+    echo "Usage: $0 INPUT.pdf OUTPUT.md [eng|rus ...]" >&2
+    exit 2
+fi
+input=$(realpath -e -- "$1")
+output=$2
+shift 2
+if [[ "$input" -ef "$output" || -d "$output" ]]; then
+    echo "Choose an output file distinct from the input" >&2
+    exit 2
+fi
+worker=${X2MD_PDF_WORKER:-$(dirname -- "$0")/../target/release/examples/pdf_worker}
+worker=$(realpath -e -- "$worker")
+tmp=$(mktemp -- "$(dirname -- "$output")/.x2md.XXXXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+env_args=(--setenv=PATH "--setenv=X2MD_PAGE_SECONDS=${X2MD_PAGE_SECONDS:-30}" "--setenv=OMP_THREAD_LIMIT=${OMP_THREAD_LIMIT:-1}")
+for name in TESSDATA_PREFIX LD_LIBRARY_PATH TMPDIR; do
+    if [[ -v $name ]]; then env_args+=("--setenv=$name"); fi
+done
+# The service manager expands argument values and uses $$ for a literal dollar.
+worker_args=("$input" "$@")
+systemd-run --user --wait --collect --pipe --service-type=exec \
+    -p "MemoryMax=${X2MD_MEMORY_MAX:-512M}" -p MemorySwapMax=0 -p OOMPolicy=kill \
+    -p "RuntimeMaxSec=${X2MD_JOB_SECONDS:-300}" -p KillMode=control-group -p TimeoutStopSec=1s \
+    "${env_args[@]}" -- "$worker" "${worker_args[@]//\$/\$\$}" > "$tmp"
+mv -fT -- "$tmp" "$output"
