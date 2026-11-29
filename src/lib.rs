@@ -14,6 +14,7 @@ mod conversion;
 mod djvu;
 mod docx;
 mod error;
+mod html;
 mod table;
 mod text;
 
@@ -39,6 +40,7 @@ pub enum FileFormat {
     Djvu,
     Csv,
     Tsv,
+    Html,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
