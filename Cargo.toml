@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 description = "Convert documents and ebooks to Markdown"
 repository = "https://github.com/deyna256/x2md"
-include = ["/src/**/*.rs", "/tests/*.rs", "/tests/fixtures/**", "/README.md", "/LICENSE"]
+include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/README.md", "/LICENSE"]
 
 [dependencies]
 csv = "1.4"
@@ -15,11 +15,17 @@ htmd = "0.7"
 mt-mathml = "0.4"
 mt-omml = "0.4"
 mt-tex = "0.4"
+pdf_oxide = "0.3.78"
 percent-encoding = "2.3"
+png = "0.18"
 quick-xml = "0.42"
 roxmltree = "0.21"
+tempfile = "3"
 url = "2.5"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_8125", "thread_safe"] }
 
 [target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies]
 cap-fs-ext = "4.0.3"
@@ -28,4 +34,6 @@ thiserror = "2"
 
 [dev-dependencies]
 pulldown-cmark = { version = "0.13", default-features = false }
-tempfile = "3"
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
+wasm-bindgen-test = "0.3"

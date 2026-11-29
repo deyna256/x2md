@@ -19,6 +19,7 @@ mod html;
 mod markdown;
 mod odt;
 mod package;
+mod pdf;
 mod table;
 mod text;
 
@@ -33,7 +34,7 @@ pub use conversion::{
 };
 pub use error::ConversionError;
 
-/// Input formats known to x2md. A missing handler returns `UnsupportedFormat`.
+/// Input formats supported by x2md.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum FileFormat {

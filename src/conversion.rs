@@ -16,12 +16,12 @@ pub fn iter_markdown<'a>(
     match format {
         FileFormat::Csv | FileFormat::Tsv => crate::table::chunks(source.into(), format, ocr),
         FileFormat::Txt | FileFormat::Markdown => crate::text::chunks(source.into(), format, ocr),
+        FileFormat::Pdf => crate::pdf::chunks(source.into(), ocr),
         FileFormat::Djvu => crate::djvu::chunks(source.into(), ocr),
         FileFormat::Docx => crate::docx::chunks(source.into(), ocr),
         FileFormat::Epub => crate::epub::chunks(source.into(), ocr),
         FileFormat::Html => crate::html::chunks(source.into(), ocr),
         FileFormat::Odt => crate::odt::chunks(source.into(), ocr),
-        _ => Err(ConversionError::UnsupportedFormat(format)),
     }
 }
 

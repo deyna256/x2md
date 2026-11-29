@@ -1,8 +1,9 @@
 # x2md
 
 x2md is a Rust library for converting documents and ebooks to Markdown. A worker can
-link the crate directly. It supports DjVu, DOCX, EPUB, HTML, Markdown, ODT,
+link the crate directly. It supports PDF, DjVu, DOCX, EPUB, HTML, Markdown, ODT,
 plain text, CSV and TSV.
+
 
 ## Rust API
 
@@ -28,8 +29,7 @@ reader (`Source::Reader`). Readers must implement `Read + Send` so the chunk
 iterator can move between threads.
 
 The caller selects the format and owns the output. Supply `Ocr { mode, languages }`
-to override the default. A missing handler returns `ConversionError::UnsupportedFormat`
-before reading input or writing output.
+to override the default.
 
 - `convert_to` writes fragments in order and retains all warnings for the final report.
   The caller flushes buffered writers. An error after a write can leave partial output.
@@ -177,6 +177,83 @@ a line spans the entire file. Invalid or truncated UTF-8 produces
 `InvalidDocument` with a zero-based byte offset. `OcrMode::Force` returns
 `UnsupportedOcrMode` before opening or reading the input.
 
+## PDF
+
+Pass `FileFormat::Pdf` to get one chunk per page, including blank pages, in
+document order. Nonempty pages are separated by a blank line. The Rust crate
+`pdf_oxide` extracts native Markdown, including headings and tables where it
+can identify them.
+
+For scanned pages, install Poppler’s `pdftoppm` and Tesseract 5. Install the
+[`tessdata_fast` language files](https://github.com/tesseract-ocr/tessdata_fast)
+for the languages you request (`eng.traineddata` or `rus.traineddata`). Set
+`TESSDATA_PREFIX` to their directory if it differs from Tesseract’s data
+directory. x2md runs the LSTM engine with automatic page segmentation.
+An empty language list uses Tesseract’s default. Poppler’s `pdftotext` is
+also used to recover text on pages with suspect character mappings. Recovery
+uses the surrounding text as evidence. Short words on lines containing Latin
+text can remain ambiguous.
+
+| OCR mode | PDF behaviour |
+|---|---|
+| `Auto` | Classify each page. Use native Markdown for text pages and attempt to recover misdecoded Windows-1251 text on suspect text pages. Keep native Markdown on illustrated text pages. Recognize scanned pages, including scans with only a page number. Text embedded in illustrations can be read with `Force`. |
+| `Off` | Extract native or recovered text. Warn with `missing_text_layer` when visible content has no extractable text. |
+| `Force` | Count pages with Poppler’s `pdfinfo`, then render each page and recognize all visible content. |
+
+White pages yield an empty chunk. If OCR returns no text on a visible page,
+the chunk carries an `ocr_empty` warning. A missing executable produces `BackendUnavailable`. An
+engine failure, including missing language data, produces `BackendFailed`.
+
+Pages are converted on demand at a 2200-pixel long edge. On native targets,
+x2md can use PDFium to render pages containing a JPEG 2000 image larger than
+19.36 megapixels. PDFium can decode these images at reduced resolution. x2md
+renders the visible content in color and passes its physical resolution to
+Tesseract. Pages with a distinct crop box use Poppler to preserve the full
+media box. The chunk reports which renderer ran.
+
+To enable this path, install the [native PDFium shared library, build 8125](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8125)
+on the system library search path. Poppler handles other pages and remains the
+fallback when the library is unavailable. On native targets, files up to 8 MiB
+can be opened directly by `pdf_oxide`. For larger files, x2md uses Poppler’s
+`pdfinfo` to count pages and qpdf to split up to eight pages at a time into separate
+temporary files. The Markdown extractor opens one of those pages at a time. A single page
+and its referenced resources can still be large. Rendering uses the original
+document to preserve annotations and form values. Splitting a tagged PDF can
+lose roles and replacement text (`/ActualText`) stored in the document
+structure tree. The first chunk reports `pdf_structure_tags` for these files.
+Keep path inputs available and unchanged during iteration. Byte slices and
+readers are copied to a temporary file in chunks on native targets. With a byte slice, the
+caller also owns the original input buffer. On Linux, a temporary file on
+tmpfs can count toward the worker's memory limit. Set `TMPDIR` to a
+disk-backed directory to keep large staged inputs off tmpfs.
+On wasm32, `Auto` and `Off` read an in-memory snapshot. Byte slices and readers
+work without a filesystem. Paths require a host-provided filesystem.
+Pages that need rendering or OCR return `BackendUnavailable`, as does
+`Force`. Poppler text recovery is available on native targets.
+PDF conversion runs without a Python runtime.
+
+### Bounded Linux worker
+
+The example runs one conversion under a systemd user manager with cgroup v2.
+Build it once, then pass an input path, an output path and optional OCR languages.
+
+```sh
+cargo build --release --locked --example pdf_worker
+examples/convert-pdf book.pdf book.md rus eng
+```
+
+The launcher limits the process tree to 512 MiB with swap disabled, gives the
+job 300 seconds and allows 30 seconds between pages. Set `X2MD_MEMORY_MAX`,
+`X2MD_JOB_SECONDS` or `X2MD_PAGE_SECONDS` for a different workload.
+systemd reports a memory kill or job timeout on stderr. A page timeout
+reports its page number and exits with status 124. The launcher writes to a
+temporary file beside the destination and renames it after success. A failed
+job leaves an existing output intact.
+
+Reserve a worker slot before opening the input and choose concurrency to fit
+the service's memory budget. Direct library calls use the caller's resource
+policy and a streaming writer can retain partial output on error.
+
 ## DjVu
 
 The built-in handler uses the Rust crate `djvu-rs`. It loads a self-contained DjVu
@@ -211,5 +288,6 @@ Conversion is synchronous. In an async worker, run it on the worker's blocking t
 
 ## Development
 
+Install the PDF tools listed above and English OCR data for the integration tests.
 Run `just ci` to check formatting, run Clippy and tests, and build the release crate.
 See [Contributing](CONTRIBUTING.md#checks) for individual commands.

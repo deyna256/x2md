@@ -48,7 +48,7 @@ Keep each commit focused. Inspect the staged diff. Omit the commit body and [sig
 
 Use stable Rust with rustfmt and Clippy, and install `just`.
 Run `just ci` before submitting code changes. The [CI workflow](.github/workflows/ci.yml)
-runs the same [recipes](Justfile).
+runs the lint and test [recipes](Justfile) on pull requests and also builds the release crate on `main`.
 
 | Command | Purpose |
 |---|---|
