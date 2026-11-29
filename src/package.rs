@@ -1,4 +1,5 @@
 use crate::{ConversionError, Source};
+use quick_xml::{Reader, events::Event};
 use roxmltree::{Document, ParsingOptions};
 use std::fs::File;
 use std::io::{BufReader, Cursor, ErrorKind, Read, Seek};
@@ -92,6 +93,20 @@ pub(crate) fn parse<'a>(
             pos.row, pos.col
         ))
     })
+}
+
+pub(crate) fn xml_without_prolog(xml: &str) -> Option<&str> {
+    // Embedded XML can declare a DTD; don't load it or expand its entities.
+    let mut reader = Reader::from_str(xml);
+    loop {
+        let start = reader.buffer_position() as usize;
+        match reader.read_event().ok()? {
+            Event::Start(_) | Event::Empty(_) => return Some(&xml[start..]),
+            Event::Decl(_) | Event::DocType(_) | Event::PI(_) | Event::Comment(_) => {}
+            Event::Text(text) if text.trim_ascii().is_empty() => {}
+            _ => return None,
+        }
+    }
 }
 
 fn zip_error(format: &str, part: &str, error: ZipError) -> ConversionError {

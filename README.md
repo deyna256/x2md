@@ -147,8 +147,10 @@ link destinations. Exceeding a limit, invalid UTF-8, or null bytes produces an
 Use `FileFormat::Epub` for an EPUB 2 or 3 book with UTF-8 XHTML chapters. The
 handler opens the first package document in `META-INF/container.xml` and reads
 local HTML chapters in `spine` order, including non-linear entries. It does not
-sort filenames or follow the navigation table. Chapters use the HTML renderer;
-external resources are never fetched.
+sort filenames or follow the navigation table. XHTML is parsed as XML without
+resolving DTD entities and normalized for the shared Markdown renderer;
+`text/html` uses the HTML5 parser directly. Media types in the manifest are
+matched without regard to case. External resources are never fetched.
 
 `iter_markdown` and `convert_to` process one chapter at a time, with a blank
 line between non-empty chapters. An unreadable chapter produces an
@@ -160,8 +162,10 @@ rewritten to anchors in the resulting Markdown.
 
 A path or byte slice avoids copying the ZIP. `Source::Reader` buffers up to
 128 MiB of archive data for seeking. Each index XML part is limited to 4 MiB,
-each chapter to 8 MiB, and total chapter input and Markdown output to 128 MiB
-each. `OcrMode::Force` is rejected before reading input.
+each chapter to 8 MiB before parsing, and normalized XHTML to 32 MiB per
+chapter. Total chapter input and Markdown output are capped at 128 MiB each.
+ZIP path limits apply after decoding: 255 bytes per component and 65,535 bytes
+per resolved path. `OcrMode::Force` is rejected before reading input.
 
 ## Markdown and plain text
 

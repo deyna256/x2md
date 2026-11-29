@@ -17,7 +17,7 @@ use std::{
 use url::Url;
 
 pub(crate) const MAX_BYTES: usize = 8 << 20;
-const MAX_DEPTH: usize = 128;
+pub(crate) const MAX_DEPTH: usize = 128;
 const MAX_LINK_GROWTH: usize = 32 << 20;
 const LINK_BOUNDARY: char = '\0';
 
@@ -57,6 +57,10 @@ pub(crate) fn render(bytes: &[u8]) -> Result<MarkdownChunk, ConversionError> {
             err.valid_up_to()
         ))
     })?;
+    render_markup(text)
+}
+
+pub(crate) fn render_markup(text: &str) -> Result<MarkdownChunk, ConversionError> {
     if text.contains(LINK_BOUNDARY) {
         return Err(invalid("HTML contains a null character."));
     }

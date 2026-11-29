@@ -68,6 +68,70 @@ fn converts_chapters_in_spine_order_from_each_source() {
 }
 
 #[test]
+fn keeps_xhtml_content_after_self_closing_style_and_script_elements() {
+    let bytes = book(
+        FIRST,
+        r#"<itemref idref="first"/>"#,
+        &[(
+            "Text/z first.xhtml",
+            br#"<?xml version="1.0"?>
+<!DOCTYPE html SYSTEM "https://example.invalid/xhtml.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><style/><title>Hidden title</title></head>
+<body><script/><h1>Chapter</h1><p>The <em>paragraph</em>.</p></body>
+</html>"#,
+        )],
+    );
+    let document = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
+    assert_eq!(document.markdown, "# Chapter\n\nThe *paragraph*.\n");
+    assert!(document.report.warnings.is_empty());
+}
+
+#[test]
+fn matches_chapter_media_types_without_case_and_keeps_html_recovery() {
+    let manifest = format!(
+        "{}{}",
+        FIRST.replace("application/xhtml+xml", "application/XHTML+XML"),
+        SECOND.replace("application/xhtml+xml", "Text/HTML"),
+    );
+    let bytes = book(
+        &manifest,
+        r#"<itemref idref="first"/><itemref idref="second"/>"#,
+        &[
+            ("Text/z first.xhtml", b"<p>XHTML chapter.</p>"),
+            ("Text/a-second.xhtml", b"<p>HTML chapter.<p>Still readable."),
+        ],
+    );
+    let document = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
+    assert_eq!(
+        document.markdown,
+        "XHTML chapter.\n\nHTML chapter.\n\nStill readable.\n"
+    );
+    assert!(document.report.warnings.is_empty());
+}
+
+#[test]
+fn resolves_a_long_percent_encoded_href_to_the_shorter_zip_path() {
+    let href = format!(
+        "{}chapter.xhtml",
+        format!("{}/", "%D1%8F".repeat(105)).repeat(7)
+    );
+    let path = format!(
+        "OPS/{}chapter.xhtml",
+        format!("{}/", "\u{44f}".repeat(105)).repeat(7)
+    );
+    assert_eq!((href.len(), path.len()), (4_430, 1_494));
+    let bytes = book(
+        &format!(r#"<item id="first" href="{href}" media-type="application/xhtml+xml"/>"#),
+        r#"<itemref idref="first"/>"#,
+        &[(&path, b"<h1>Chapter at the decoded path</h1>")],
+    );
+    let document = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
+    assert_eq!(document.markdown, "# Chapter at the decoded path\n");
+    assert!(document.report.warnings.is_empty());
+}
+
+#[test]
 fn yields_chapters_separately_and_warns_for_a_missing_chapter() {
     let bytes = book(
         &format!(
@@ -99,9 +163,11 @@ fn yields_chapters_separately_and_warns_for_a_missing_chapter() {
 fn distinguishes_unreadable_chapters_from_a_valid_empty_book() {
     let manifest = format!("{FIRST}{SECOND}");
     let spine = r#"<itemref idref="first"/><itemref idref="second"/>"#;
-    let bytes = book(&manifest, spine, &[("Text/a-second.xhtml", b"<p>\xff</p>")]);
-    assert!(matches!(convert(bytes.as_slice(), Epub, Ocr::default()),
-        Err(ConversionError::InvalidDocument(reason)) if reason.contains("No EPUB spine chapter")));
+    for chapter in [b"<p>\xff</p>".as_slice(), b"<p>Not closed"] {
+        let bytes = book(&manifest, spine, &[("Text/a-second.xhtml", chapter)]);
+        assert!(matches!(convert(bytes.as_slice(), Epub, Ocr::default()),
+            Err(ConversionError::InvalidDocument(reason)) if reason.contains("No EPUB spine chapter")));
+    }
 
     let bytes = book(
         &manifest,

@@ -7,7 +7,6 @@ use crate::package::{
     invalid,
 };
 use crate::{ConversionError, ConversionWarning, MarkdownChunk};
-use quick_xml::{Reader, events::Event};
 use roxmltree::Node;
 use std::borrow::Cow;
 use std::io::{Read, Seek};
@@ -635,20 +634,8 @@ fn local_part(href: &str) -> Option<Cow<'_, str>> {
 }
 
 fn packaged_latex(xml: &str) -> Option<String> {
-    // Writer includes a MathML doctype. Skip the prolog without resolving any entities.
-    let mut reader = Reader::from_str(xml);
-    loop {
-        let start = reader.buffer_position() as usize;
-        match reader.read_event().ok()? {
-            Event::Start(_) | Event::Empty(_) => {
-                let doc = package::parse("ODT", "embedded formula", &xml[start..]).ok()?;
-                return latex(doc.root_element());
-            }
-            Event::Decl(_) | Event::DocType(_) | Event::PI(_) | Event::Comment(_) => {}
-            Event::Text(text) if text.trim_ascii().is_empty() => {}
-            _ => return None,
-        }
-    }
+    let doc = package::parse("ODT", "embedded formula", package::xml_without_prolog(xml)?).ok()?;
+    latex(doc.root_element())
 }
 
 fn latex(math: Node<'_, '_>) -> Option<String> {
