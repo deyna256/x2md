@@ -60,7 +60,7 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
     ) -> Result<()> {
         for node in parent.children() {
             match tag(node) {
-                (TEXT, "p" | "h") | (DRAW, "frame") => {
+                (TEXT, "p" | "h") | (DRAW, "frame" | "a") => {
                     let start = out.len();
                     let saved = *flow;
                     flow.paragraph(out);
@@ -88,6 +88,15 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
                 }
                 (TEXT, "section") if node.attribute((TEXT, "display")) != Some("none") => {
                     self.blocks(node, out, flow)?;
+                }
+                (TEXT, "numbered-paragraph" | "index-title") => self.blocks(node, out, flow)?,
+                (TEXT, "table-of-content") => {
+                    if let Some(body) = node
+                        .children()
+                        .find(|n| n.has_tag_name((TEXT, "index-body")))
+                    {
+                        self.blocks(body, out, flow)?;
+                    }
                 }
                 (TEXT, "list") => self.list(node, out, flow)?,
                 (TABLE, "table") => self.table(node, out, flow)?,
@@ -191,7 +200,14 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
                                         | "table-row-group"
                                         | "table-rows"
                                         | "table-header-rows"
-                                ) | (TEXT, "section" | "list" | "list-item" | "list-header")
+                                ) | (
+                                    TEXT,
+                                    "section"
+                                        | "list"
+                                        | "list-item"
+                                        | "list-header"
+                                        | "numbered-paragraph"
+                                )
                             )
                         }) {
                             continue;
@@ -228,10 +244,11 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
             space: false,
             cell,
         };
-        if node.has_tag_name((DRAW, "frame")) {
-            self.frame(node, &mut inline)
-        } else {
-            self.inline(node, &mut inline, self.styles.paragraph(node))
+        let style = self.styles.paragraph(node);
+        match tag(node) {
+            (DRAW, "frame") => self.frame(node, &mut inline),
+            (DRAW, "a") => self.link(node, &mut inline, style),
+            _ => self.inline(node, &mut inline, style),
         }
     }
 
@@ -246,6 +263,7 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
                 line.text(node.text().unwrap_or_default(), style)?;
             } else {
                 match tag(node) {
+                    (TEXT, _) if node.attribute((TEXT, "display")) == Some("none") => {}
                     (TEXT, "s") => {
                         line.flush_space();
                         repeat(line.out, "&#32;", count(node.attribute((TEXT, "c")))?)?;
@@ -258,27 +276,7 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
                         line.space = false;
                         line.out.push_str("<br>");
                     }
-                    (TEXT, "a") => {
-                        let url = node
-                            .attribute((XLINK, "href"))
-                            .map(str::trim)
-                            .filter(|url| safe_link(url));
-                        if url.is_some() {
-                            line.flush_space();
-                            line.out.push('[');
-                        }
-                        self.inline(node, line, self.styles.run(node, "text", style))?;
-                        if let Some(url) = url {
-                            line.out.push_str("](");
-                            push_limited(line.out, url, push_destination)?;
-                            line.out.push(')');
-                        } else {
-                            self.warn(
-                                "odt_skipped_link",
-                                "A hyperlink target is missing or unsupported.",
-                            );
-                        }
-                    }
+                    (TEXT | DRAW, "a") => self.link(node, line, style)?,
                     // shortcut: Omit note bodies, add Markdown footnotes if needed.
                     (
                         TEXT,
@@ -293,6 +291,29 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
                 }
             }
             room(line.out, 0)?;
+        }
+        Ok(())
+    }
+
+    fn link(&mut self, node: Node<'a, '_>, line: &mut Inline<'_>, style: RunStyle) -> Result<()> {
+        let url = node
+            .attribute((XLINK, "href"))
+            .map(str::trim)
+            .filter(|url| safe_link(url));
+        if url.is_some() {
+            line.flush_space();
+            line.out.push('[');
+        }
+        self.inline(node, line, self.styles.run(node, "text", style))?;
+        if let Some(url) = url {
+            line.out.push_str("](");
+            push_limited(line.out, url, push_destination)?;
+            line.out.push(')');
+        } else {
+            self.warn(
+                "odt_skipped_link",
+                "A hyperlink target is missing or unsupported.",
+            );
         }
         Ok(())
     }
@@ -439,8 +460,12 @@ impl Flow<'_> {
     }
 
     fn container(&mut self, out: &mut String) {
-        self.finish_marker(out);
-        separate(out);
+        if self.marker.is_empty() {
+            separate(out);
+        } else {
+            // A blank line after an otherwise empty marker ends the item before its child list.
+            self.finish_marker(out);
+        }
     }
 }
 

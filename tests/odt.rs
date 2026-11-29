@@ -1,3 +1,4 @@
+use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use std::io::{self, Cursor, Read, Write};
 use tempfile::NamedTempFile;
 use x2md::{
@@ -126,6 +127,61 @@ fn preserves_continuation_paragraphs_nested_lists_and_inherited_formatting() {
 }
 
 #[test]
+fn keeps_visible_fields_without_revealing_hidden_values() {
+    let bytes = odt(
+        r#"<text:p>Price: <text:variable-set text:display="none" text:name="price" office:value-type="float" office:value="625">625</text:variable-set>undisclosed.</text:p>
+           <text:p>Visible: <text:variable-set text:display="value" text:name="shown" office:value-type="float" office:value="42">42</text:variable-set>.</text:p>"#,
+        "",
+        &[],
+    );
+    let document = convert(bytes.as_slice(), Odt, Ocr::default()).unwrap();
+    assert_eq!(document.markdown, "Price: undisclosed.\n\nVisible: 42.\n");
+}
+
+#[test]
+fn preserves_the_stored_contents_and_standalone_numbered_paragraphs() {
+    let bytes = odt(
+        r##"<text:table-of-content text:name="TOC">
+          <text:table-of-content-source><text:index-title-template>Template only</text:index-title-template></text:table-of-content-source>
+          <text:index-body><text:index-title><text:p>Contents</text:p></text:index-title>
+          <text:p><text:a xlink:href="#first">First chapter</text:a></text:p></text:index-body>
+        </text:table-of-content>
+        <text:numbered-paragraph text:level="1" text:list-id="steps"><text:p>Draft</text:p></text:numbered-paragraph>
+        <text:numbered-paragraph text:level="1" text:list-id="steps"><text:p>Publish</text:p></text:numbered-paragraph>"##,
+        "",
+        &[],
+    );
+    let document = convert(bytes.as_slice(), Odt, Ocr::default()).unwrap();
+    assert_eq!(
+        document.markdown,
+        "Contents\n\n[First chapter](#first)\n\nDraft\n\nPublish\n"
+    );
+}
+
+#[test]
+fn keeps_a_nested_list_attached_to_an_item_that_starts_empty() {
+    let bytes = odt(
+        r#"<text:list><text:list-item><text:p>First</text:p></text:list-item>
+        <text:list-item><text:p/><text:list><text:list-item><text:p>Child</text:p></text:list-item></text:list></text:list-item>
+        <text:list-item><text:p>Third</text:p></text:list-item></text:list>"#,
+        "",
+        &[],
+    );
+    let document = convert(bytes.as_slice(), Odt, Ocr::default()).unwrap();
+    let mut depth = 0;
+    let mut items = Vec::new();
+    for event in Parser::new(&document.markdown) {
+        match event {
+            Event::Start(Tag::List(_)) => depth += 1,
+            Event::End(TagEnd::List(_)) => depth -= 1,
+            Event::Start(Tag::Item) => items.push(depth),
+            _ => {}
+        }
+    }
+    assert_eq!(items, [1, 1, 2, 1], "{}", document.markdown);
+}
+
+#[test]
 fn expands_repeated_rows_and_cells_without_shifting_values() {
     let bytes = odt(
         r#"<table:table><table:table-header-rows><table:table-row>
@@ -183,7 +239,7 @@ fn exports_each_original_png_once_in_document_order() {
     let bytes = odt(
         r#"<text:p>Before <draw:frame><draw:image xlink:href="Pictures/one%20pixel.png"/>
           <svg:desc>Chart [1]</svg:desc></draw:frame> after.</text:p>
-        <text:p><draw:frame><draw:image xlink:href="./Pictures/one pixel.png"/><svg:title>Again</svg:title></draw:frame></text:p>"#,
+        <text:p><draw:a xlink:href="https://example.invalid/chart"><draw:frame><draw:image xlink:href="./Pictures/one pixel.png"/><svg:title>Again</svg:title></draw:frame></draw:a></text:p>"#,
         "",
         &[("Pictures/one pixel.png", PNG)],
     );
@@ -206,12 +262,12 @@ fn exports_each_original_png_once_in_document_order() {
     assert_eq!(calls, 1);
     assert_eq!(report.source_format, Odt);
     assert!(report.warnings.is_empty());
-    assert_eq!(output, b"Before ![Chart \\[1\\]](media/chart%20one.png) after.\n\n![Again](media/chart%20one.png)\n");
+    assert_eq!(output, b"Before ![Chart \\[1\\]](media/chart%20one.png) after.\n\n[![Again](media/chart%20one.png)](https://example.invalid/chart)\n");
     assert_eq!(
         convert(bytes.as_slice(), Odt, Ocr::default())
             .unwrap()
             .markdown,
-        "Before Chart \\[1\\] after.\n\nAgain\n"
+        "Before Chart \\[1\\] after.\n\n[Again](https://example.invalid/chart)\n"
     );
 }
 

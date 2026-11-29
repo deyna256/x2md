@@ -24,4 +24,5 @@ cap-std = "4.0.3"
 thiserror = "2"
 
 [dev-dependencies]
+pulldown-cmark = { version = "0.13", default-features = false }
 tempfile = "3"

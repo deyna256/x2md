@@ -88,12 +88,15 @@ reading the input.
 
 Use `FileFormat::Odt` for a packaged OpenDocument Text file from Writer. The
 handler reads the text body in order, including headings, bulleted and numbered
-lists, links and tables. Additional paragraphs in a list item stay in that item.
-Custom numbering styles and continuations across lists are simplified. The first
-table row becomes the Markdown header. Repeated rows and cells expand in place,
+lists, links, tables, and the stored table of contents. Additional paragraphs
+and nested lists stay in their original list item. Standalone numbered paragraphs
+keep their text, without recreating their counters. Custom counters and
+continuations across lists are simplified. The first table row becomes the
+Markdown header. Repeated rows and cells expand in place,
 and covered cells keep their column positions but do not retain spans.
 
 Named and automatic styles supply bold, italic, superscript and subscript.
+The handler preserves visible field values but omits fields marked hidden.
 MathML in the body and in local embedded formula parts becomes inline LaTeX.
 Unsupported objects leave a marker and an `odt_object_unsupported` warning.
 The handler does not include headers, footers, comments or footnotes, or fetch
