@@ -404,6 +404,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c8156b1ba46e5ad2a8fb84514a687d94d569e3f5acbdcb6ab65b7be9b69f00f"
 
 [[package]]
+name = "mt-mathml"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d49aee3fa581ab368146c9d23dc418786b033646d257905d1c31f638b356ac64"
+dependencies = [
+ "mt-core",
+ "quick-xml",
+]
+
+[[package]]
 name = "mt-omml"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -885,8 +895,10 @@ dependencies = [
  "csv",
  "djvu-rs",
  "encoding_rs",
+ "mt-mathml",
  "mt-omml",
  "mt-tex",
+ "quick-xml",
  "roxmltree",
  "tempfile",
  "thiserror",

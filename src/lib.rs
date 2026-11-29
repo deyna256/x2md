@@ -14,6 +14,9 @@ mod conversion;
 mod djvu;
 mod docx;
 mod error;
+mod markdown;
+mod odt;
+mod package;
 mod table;
 mod text;
 
@@ -23,7 +26,8 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
 pub use conversion::{
-    convert, convert_docx_to_with_images, convert_many, convert_to, iter_markdown,
+    convert, convert_docx_to_with_images, convert_many, convert_odt_to_with_images, convert_to,
+    iter_markdown,
 };
 pub use error::ConversionError;
 
@@ -39,6 +43,7 @@ pub enum FileFormat {
     Djvu,
     Csv,
     Tsv,
+    Odt,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

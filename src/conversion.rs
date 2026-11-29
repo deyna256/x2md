@@ -18,6 +18,7 @@ pub fn iter_markdown<'a>(
         FileFormat::Txt | FileFormat::Markdown => crate::text::chunks(source.into(), format, ocr),
         FileFormat::Djvu => crate::djvu::chunks(source.into(), ocr),
         FileFormat::Docx => crate::docx::chunks(source.into(), ocr),
+        FileFormat::Odt => crate::odt::chunks(source.into(), ocr),
         _ => Err(ConversionError::UnsupportedFormat(format)),
     }
 }
@@ -73,6 +74,18 @@ pub fn convert_docx_to_with_images<'a>(
 ) -> Result<ConversionReport, ConversionError> {
     let chunk = crate::docx::chunk(source.into(), ocr, Some(&mut save_image))?;
     write_chunks(std::iter::once(Ok(chunk)), FileFormat::Docx, output)
+}
+
+/// Write ODT Markdown and save its embedded PNGs through `save_image`.
+/// The callback follows the same contract as in [`convert_docx_to_with_images`].
+pub fn convert_odt_to_with_images<'a>(
+    source: impl Into<Source<'a>>,
+    ocr: Ocr<'a>,
+    output: &mut (impl Write + ?Sized),
+    mut save_image: impl FnMut(&str, &mut dyn Read) -> io::Result<String>,
+) -> Result<ConversionReport, ConversionError> {
+    let chunk = crate::odt::chunk(source.into(), ocr, Some(&mut save_image))?;
+    write_chunks(std::iter::once(Ok(chunk)), FileFormat::Odt, output)
 }
 
 fn write_chunks(

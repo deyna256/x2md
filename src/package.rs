@@ -1,0 +1,110 @@
+use crate::{ConversionError, Source};
+use roxmltree::{Document, ParsingOptions};
+use std::fs::File;
+use std::io::{BufReader, Cursor, ErrorKind, Read, Seek};
+use zip::{ZipArchive, result::ZipError};
+
+pub(crate) mod images;
+
+const MAX_READER_BYTES: u64 = 128 << 20;
+
+trait PackageInput: Read + Seek + Send {}
+impl<T: Read + Seek + Send> PackageInput for T {}
+
+pub(crate) fn open<'a>(
+    source: Source<'a>,
+    format: &str,
+) -> Result<ZipArchive<impl Read + Seek + Send + use<'a>>, ConversionError> {
+    let input: Box<dyn PackageInput + 'a> = match source {
+        Source::Path(path) => Box::new(BufReader::new(
+            File::open(path).map_err(ConversionError::Read)?,
+        )),
+        Source::Bytes(bytes) => Box::new(Cursor::new(bytes)),
+        Source::Reader(reader) => {
+            let mut bytes = Vec::new();
+            reader
+                .take(MAX_READER_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .map_err(ConversionError::Read)?;
+            if bytes.len() as u64 > MAX_READER_BYTES {
+                return Err(invalid(format!(
+                    "{format} input from a reader exceeds 128 MiB."
+                )));
+            }
+            Box::new(Cursor::new(bytes))
+        }
+    };
+    ZipArchive::new(input).map_err(|e| zip_error(format, "ZIP archive", e))
+}
+
+pub(crate) fn text(
+    zip: &mut ZipArchive<impl Read + Seek>,
+    format: &str,
+    name: &str,
+    limit: u64,
+) -> Result<Option<String>, ConversionError> {
+    let entry = match zip.by_name(name) {
+        Ok(entry) => entry,
+        Err(ZipError::FileNotFound) => return Ok(None),
+        Err(e) => return Err(zip_error(format, name, e)),
+    };
+    let too_large = || {
+        let limit = if limit < 1 << 20 {
+            format!("{limit} byte")
+        } else {
+            format!("{} MiB", limit >> 20)
+        };
+        invalid(format!("{format} {name} exceeds its {limit} limit."))
+    };
+    if entry.size() > limit {
+        return Err(too_large());
+    }
+    let mut text = String::new();
+    entry
+        .take(limit + 1)
+        .read_to_string(&mut text)
+        .map_err(|e| zip_error(format, name, e.into()))?;
+    if text.len() as u64 > limit {
+        return Err(too_large());
+    }
+    Ok(Some(text))
+}
+
+pub(crate) fn parse<'a>(
+    format: &str,
+    name: &str,
+    xml: &'a str,
+) -> Result<Document<'a>, ConversionError> {
+    Document::parse_with_options(
+        xml,
+        ParsingOptions {
+            nodes_limit: 1_000_000,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| {
+        if matches!(e, roxmltree::Error::NodesLimitReached) {
+            return invalid(format!("{format} {name} exceeds its XML node limit."));
+        }
+        let pos = e.pos();
+        invalid(format!(
+            "Invalid {format} XML in {name} at line {}, column {}.",
+            pos.row, pos.col
+        ))
+    })
+}
+
+fn zip_error(format: &str, part: &str, error: ZipError) -> ConversionError {
+    match error {
+        ZipError::Io(e)
+            if !matches!(e.kind(), ErrorKind::UnexpectedEof | ErrorKind::InvalidData) =>
+        {
+            ConversionError::Read(e)
+        }
+        _ => invalid(format!("Could not read {format} {part}.")),
+    }
+}
+
+pub(crate) fn invalid(reason: impl Into<String>) -> ConversionError {
+    ConversionError::InvalidDocument(reason.into())
+}
