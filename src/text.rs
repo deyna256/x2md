@@ -4,8 +4,12 @@ use encoding_rs::{DecoderResult, UTF_8};
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 
-pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
-    ocr.mode.reject_forced(FileFormat::Txt)?;
+pub(crate) fn chunks<'a>(
+    source: Source<'a>,
+    format: FileFormat,
+    ocr: Ocr<'a>,
+) -> Result<Chunks<'a>, ConversionError> {
+    ocr.mode.reject_forced(format)?;
     Ok(match source {
         Source::Path(path) => stream(File::open(path).map_err(ConversionError::Read)?),
         Source::Bytes(bytes) => stream(bytes),

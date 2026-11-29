@@ -15,7 +15,7 @@ mod djvu;
 mod docx;
 mod error;
 mod table;
-mod txt;
+mod text;
 
 use std::borrow::Cow;
 use std::io::Read;
