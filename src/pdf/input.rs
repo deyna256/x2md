@@ -24,7 +24,8 @@ impl PdfFile {
     }
 
     fn stage(reader: &mut dyn Read) -> Result<Self, ConversionError> {
-        let mut file = BufWriter::new(NamedTempFile::new().map_err(super::scratch_error)?);
+        let mut file =
+            BufWriter::new(NamedTempFile::with_suffix(".pdf").map_err(super::scratch_error)?);
         let mut buffer = [0; 8192];
         loop {
             let read = match reader.read(&mut buffer) {

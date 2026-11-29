@@ -1,4 +1,4 @@
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use x2md::{
     ConversionError, FileFormat, Language, Ocr, OcrMode, Source, convert, convert_to, iter_markdown,
@@ -262,7 +262,8 @@ fn reports_when_page_extraction_can_lose_document_tags() {
 
     let directory = tempfile::tempdir().unwrap();
     let large = with_attachment(&source, directory.path());
-    let document = convert(&large, FileFormat::Pdf, ocr).unwrap();
+    let mut reader = std::fs::File::open(large).unwrap();
+    let document = convert(Source::Reader(&mut reader), FileFormat::Pdf, ocr).unwrap();
     assert!(document.markdown.contains("A section heading"));
     assert_eq!(document.report.warnings.len(), 1);
     assert_eq!(document.report.warnings[0].code, "pdf_structure_tags");
@@ -272,11 +273,11 @@ fn reports_when_page_extraction_can_lose_document_tags() {
 const ATTACHMENT_SIZE: u64 = 16 << 20;
 
 fn with_attachment(source: &Path, directory: &Path) -> PathBuf {
-    let attachment = directory.join("attachment.bin");
-    std::fs::File::create(&attachment)
-        .unwrap()
-        .set_len(ATTACHMENT_SIZE)
-        .unwrap();
+    let attachment = directory.join("attachment.json");
+    let mut file = std::fs::File::create(&attachment).unwrap();
+    file.write_all(b"[]").unwrap();
+    io::copy(&mut io::repeat(b' ').take(ATTACHMENT_SIZE), &mut file).unwrap();
+    drop(file);
     let large = directory.join("large.pdf");
     assert!(
         std::process::Command::new("qpdf")
