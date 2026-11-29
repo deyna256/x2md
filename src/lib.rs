@@ -12,6 +12,7 @@
 
 mod conversion;
 mod djvu;
+mod docx;
 mod error;
 mod table;
 mod txt;
