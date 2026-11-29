@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Run release checks without publishing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: x2md-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ci:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the version and tag
+        id: version
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[0].version')
+          tag="v$version"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ $(git rev-parse "$tag^{commit}") != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag $tag belongs to a different commit. Bump the Cargo version on main."
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: version
+    if: ${{ !inputs.preview }}
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the published version
+        id: registry
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          version=${TAG#v}
+          status=$(curl -sS --retry 3 -o "$RUNNER_TEMP/x2md-index" -w '%{http_code}' https://index.crates.io/x2/md/x2md)
+          case "$status" in
+            200) published=$(jq -s --arg v "$version" 'any(.[]; .vers == $v)' "$RUNNER_TEMP/x2md-index") ;;
+            404) echo "::error::Publish the first version locally and configure Trusted Publishing. See CONTRIBUTING.md."; exit 1 ;;
+            *) echo "::error::Could not check crates.io (HTTP $status)."; exit 1 ;;
+          esac
+          if [[ $published == true ]]; then
+            curl -fsSL --retry 3 "https://static.crates.io/crates/x2md/x2md-$version.crate" |
+              tar -xzO "x2md-$version/.cargo_vcs_info.json" |
+              jq -e --arg sha "$GITHUB_SHA" '.git.sha1 == $sha and (.git.dirty != true)' >/dev/null || {
+                echo "::error::Published x2md $version does not match the tested commit."
+                exit 1
+              }
+          fi
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        if: steps.registry.outputs.published == 'false'
+        with:
+          just-version: '1.59.0'
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.registry.outputs.published == 'false'
+        id: auth
+      - run: just publish
+        if: steps.registry.outputs.published == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  github-release:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null; then
+            flags=()
+            if [[ "${TAG%%+*}" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes "${flags[@]}"
+          fi

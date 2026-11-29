@@ -61,6 +61,42 @@ runs the same [recipes](Justfile).
 For documentation changes, check affected links and formatting. Run `cargo test --doc --locked`
 when a Rust documentation example changes.
 
+## Releases
+
+The release workflow builds the crate from `main`, runs the test suite and
+checks the package with `just publish-check`. The version comes from
+`Cargo.toml`. Update it and `Cargo.lock` together before releasing a new
+version. `just package` builds and verifies the local `.crate` archive.
+
+### First publication on crates.io
+
+1. Sign in to crates.io with GitHub and verify your email. Create a short-lived
+   API token with the `publish-new` scope for `x2md`, then run `cargo login`
+   locally and paste the token at the prompt.
+2. From a clean checkout of the intended release commit on `main`, run
+   `just publish-check`, then `just publish`. Revoke the bootstrap token
+   after the upload.
+3. In the crate's settings on crates.io, add a GitHub Actions trusted publisher
+   with repository `deyna256/x2md`, workflow filename `release.yml` and
+   environment `crates-io`. The workflow obtains a short-lived publishing
+   credential through GitHub OIDC. No repository token secret is needed.
+
+### Run a release
+
+Open [Actions → Release](https://github.com/deyna256/x2md/actions/workflows/release.yml),
+choose `main` and select **Run workflow**. Select **Run release checks without
+publishing** for a preview. A preview runs CI and verifies the package without
+creating a tag or publishing a release.
+
+A release publishes missing versions to crates.io. After publication, it tags
+the tested commit as `v<version>` and creates a GitHub Release with generated notes. Run the
+workflow on the bootstrap commit to create its tag and GitHub Release.
+Pre-release versions are marked as such on GitHub. Use **Re-run failed jobs**
+on the original run to retry the same commit. An existing tag must point to
+that commit.
+
+[crates.io Trusted Publishing](https://crates.io/docs/trusted-publishing)
+
 ## Tests
 
 Put Rust integration tests in [tests/](tests/) and unit tests alongside the code they exercise.
