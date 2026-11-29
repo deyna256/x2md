@@ -1,14 +1,21 @@
 use std::io::{self, Cursor, Read, Write};
 use tempfile::{NamedTempFile, tempdir};
-use x2md::{ConversionError, FileFormat, Ocr, OcrMode, Source, convert, convert_to};
+use x2md::{
+    ConversionError, FileFormat, Ocr, OcrMode, Source, convert, convert_docx_to_with_images,
+    convert_to,
+};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 const MAIN: &str = "word/document.xml";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const M: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 const RELS: &str = "word/_rels/document.xml.rels";
 const PACKAGE_R: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x01\x08\0\0\0\0\x3a\x7e\x9b\x55\0\0\0\x0aIDAT\x78\x9c\x63\x60\0\0\0\x02\0\x01\x48\xaf\xa4\x71\0\0\0\0IEND\xae\x42\x60\x82";
+const DRAWING: &str = r#"<w:drawing><wp:inline><wp:docPr descr="Plot [1]"/><a:blip r:embed="rImage"/></wp:inline></w:drawing>"#;
 
 fn zip(parts: &[(&str, &str)]) -> Vec<u8> {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -22,7 +29,7 @@ fn zip(parts: &[(&str, &str)]) -> Vec<u8> {
 
 fn docx(body: &str, parts: &[(&str, &str)]) -> Vec<u8> {
     let document = format!(
-        r#"<w:document xmlns:w="{W}" xmlns:r="{R}" xmlns:m="{M}"><w:body>{body}</w:body></w:document>"#
+        r#"<w:document xmlns:w="{W}" xmlns:r="{R}" xmlns:m="{M}" xmlns:a="{A}" xmlns:wp="{WP}"><w:body>{body}</w:body></w:document>"#
     );
     let mut entries = vec![(MAIN, document.as_str())];
     entries.extend_from_slice(parts);
@@ -35,6 +42,17 @@ fn links(target: &str) -> String {
         <Relationship Id="rId1" Type="{R}/hyperlink" Target="{target}" TargetMode="External"/>
     </Relationships>"#
     )
+}
+
+fn image_fixture(body: &str, relationships: &str, data: Option<&[u8]>) -> Vec<u8> {
+    let rels = format!(r#"<Relationships xmlns="{PACKAGE_R}">{relationships}</Relationships>"#);
+    let bytes = docx(body, &[(RELS, &rels)]);
+    let Some(data) = data else { return bytes };
+    let mut zip = ZipWriter::new_append(Cursor::new(bytes)).unwrap();
+    zip.start_file("word/media/plot.png", SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(data).unwrap();
+    zip.finish().unwrap().into_inner()
 }
 
 #[test]
@@ -122,6 +140,108 @@ fn preserves_literal_text_and_links_in_markdown_cells() {
 }
 
 #[test]
+fn streams_each_png_once_and_keeps_its_document_positions() {
+    let second = DRAWING.replace("rImage", "rAgain");
+    let bytes = image_fixture(
+        &format!(
+            r#"<w:p><w:r><w:t>Before </w:t>{DRAWING}<w:t> after.</w:t></w:r></w:p><w:p><w:r>{second}</w:r></w:p>"#
+        ),
+        &format!(
+            r#"<Relationship Id="rImage" Type="{R}/image" Target="media/plot.png"/>
+            <Relationship Id="rAgain" Type="{R}/image" Target="/word/media/plot.png"/>"#
+        ),
+        Some(PNG),
+    );
+    let mut output = Vec::new();
+    let mut saved = Vec::new();
+    let report = convert_docx_to_with_images(
+        bytes.as_slice(),
+        Ocr::default(),
+        &mut output,
+        |name, image| {
+            assert_eq!(name, "image-001.png");
+            let mut data = Vec::new();
+            io::copy(image, &mut data)?;
+            saved.push(data);
+            Ok("media/Plot (50%).png".into())
+        },
+    )
+    .unwrap();
+    assert_eq!(saved, [PNG]);
+    assert_eq!(
+        String::from_utf8(output).unwrap(),
+        concat!(
+            "Before ![Plot \\[1\\]](media/Plot%20\\(50%25\\).png) after.\n\n",
+            "![Plot \\[1\\]](media/Plot%20\\(50%25\\).png)\n",
+        )
+    );
+    assert_eq!(report.source_format, FileFormat::Docx);
+    assert!(report.warnings.is_empty());
+    let plain = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(plain.markdown, "Before  after.\n");
+    assert!(plain.report.warnings.is_empty());
+}
+
+#[test]
+fn missing_external_and_invalid_pngs_keep_alt_text_without_links() {
+    let body = format!("<w:p><w:r>{DRAWING}</w:r></w:p>");
+    for (target, mode, data) in [
+        ("media/plot.png", "", None),
+        ("media/plot.png", r#"TargetMode="External""#, Some(PNG)),
+        ("media/../media/plot.png", "", Some(PNG)),
+        ("media/plot.png", "", Some(b"This is not a PNG".as_slice())),
+    ] {
+        let bytes = image_fixture(
+            &body,
+            &format!(r#"<Relationship Id="rImage" Type="{R}/image" Target="{target}" {mode}/>"#),
+            data,
+        );
+        let mut output = Vec::new();
+        let report =
+            convert_docx_to_with_images(bytes.as_slice(), Ocr::default(), &mut output, |_, _| {
+                panic!("nothing to save")
+            })
+            .unwrap();
+        assert_eq!(output, b"Plot \\[1\\]\n");
+        let [warning] = report.warnings.as_slice() else {
+            panic!("expected an image warning")
+        };
+        assert_eq!(warning.code, "docx_skipped_image");
+    }
+}
+
+#[test]
+fn rejects_failed_or_incomplete_image_saves_before_writing_markdown() {
+    let bytes = image_fixture(
+        &format!("<w:p><w:r>{DRAWING}</w:r></w:p>"),
+        &format!(r#"<Relationship Id="rImage" Type="{R}/image" Target="media/plot.png"/>"#),
+        Some(PNG),
+    );
+    for (mode, kind) in [
+        (0, io::ErrorKind::StorageFull),
+        (1, io::ErrorKind::InvalidInput),
+        (2, io::ErrorKind::InvalidInput),
+    ] {
+        let mut output = b"existing".to_vec();
+        let result = convert_docx_to_with_images(
+            bytes.as_slice(),
+            Ocr::default(),
+            &mut output,
+            |_name, reader| match mode {
+                0 => Err(io::ErrorKind::StorageFull.into()),
+                1 => Ok("media/not-written.png".into()),
+                _ => {
+                    io::copy(reader, &mut io::sink())?;
+                    Ok("../outside.png".into())
+                }
+            },
+        );
+        assert!(matches!(result, Err(ConversionError::Write(e)) if e.kind() == kind));
+        assert_eq!(output, b"existing");
+    }
+}
+
+#[test]
 fn keeps_word_formulas_in_place_and_inside_table_cells() {
     let bytes = docx(
         r#"<w:p><w:r><w:t>Start </w:t></w:r>
@@ -162,6 +282,90 @@ fn preserves_word_run_indices_and_literal_dollars() {
     );
     let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
     assert_eq!(doc.markdown, "A<sub>i</sub><sup>2</sup> costs \\$5.\n");
+}
+
+#[test]
+fn preserves_direct_bold_and_italic_runs_with_explicit_off_values() {
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>Before </w:t></w:r>
+        <w:r><w:rPr><w:b/></w:rPr><w:t>a*</w:t></w:r>
+        <w:r><w:rPr><w:i w:val="true"/></w:rPr><w:t>b</w:t></w:r>
+        <w:r><w:rPr><w:b w:val="on"/><w:i w:val="1"/><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r>
+        <w:r><w:rPr><w:b/><w:i/></w:rPr></w:r>
+        <w:r><w:rPr><w:b w:val="0"/><w:i w:val="off"/></w:rPr><w:t> after.</w:t></w:r></w:p>"#,
+        &[],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        "Before <strong>a\\*</strong><em>b</em><strong><em><sup>2</sup></em></strong> after.\n"
+    );
+    assert!(doc.report.warnings.is_empty());
+}
+
+#[test]
+fn inherits_emphasis_through_styles_and_applies_direct_overrides_last() {
+    let styles = format!(
+        r#"<w:styles xmlns:w="{W}">
+        <w:docDefaults><w:rPrDefault><w:rPr><w:b/></w:rPr></w:rPrDefault></w:docDefaults>
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:i/></w:rPr></w:style>
+        <w:style w:type="paragraph" w:styleId="Caption">
+          <w:basedOn w:val="Normal"/><w:rPr><w:b/><w:i w:val="off"/></w:rPr>
+        </w:style>
+        <w:style w:type="character" w:default="1" w:styleId="DefaultRun"><w:rPr><w:b/></w:rPr></w:style>
+        <w:style w:type="character" w:styleId="BaseRun"><w:rPr><w:b/></w:rPr></w:style>
+        <w:style w:type="character" w:styleId="Term">
+          <w:basedOn w:val="BaseRun"/><w:rPr><w:i/></w:rPr>
+        </w:style>
+    </w:styles>"#
+    );
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>Defaults</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Caption"/></w:pPr>
+          <w:r><w:t>Caption </w:t></w:r>
+          <w:r><w:rPr><w:rStyle w:val="Term"/></w:rPr><w:t>term </w:t></w:r>
+          <w:r><w:rPr><w:rStyle w:val="BaseRun"/></w:rPr><w:t>base </w:t></w:r>
+          <w:r><w:rPr><w:b w:val="0"/><w:i w:val="false"/></w:rPr><w:t>plain</w:t></w:r>
+        </w:p>
+        <w:tbl><w:tr><w:tc><w:p><w:pPr><w:pStyle w:val="Caption"/></w:pPr>
+          <w:hyperlink r:id="rId1"><w:r><w:rPr><w:rStyle w:val="Term"/></w:rPr><w:t>Link</w:t></w:r></w:hyperlink>
+        </w:p></w:tc></w:tr></w:tbl>"#,
+        &[
+            ("word/styles.xml", &styles),
+            (RELS, &links("https://example.invalid/docx")),
+        ],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        concat!(
+            "<em>Defaults</em>\n\n",
+            "<strong><em>Caption </em></strong><strong>term </strong><strong><em>base </em></strong>plain\n\n",
+            "| [<strong>Link</strong>](https://example.invalid/docx) |\n| --- |\n",
+        )
+    );
+    assert!(doc.report.warnings.is_empty());
+}
+
+#[test]
+fn ignores_cyclic_styles_and_still_applies_direct_emphasis() {
+    let styles = format!(
+        r#"<w:styles xmlns:w="{W}">
+        <w:style w:type="paragraph" w:styleId="A"><w:basedOn w:val="B"/><w:rPr><w:i/></w:rPr></w:style>
+        <w:style w:type="paragraph" w:styleId="B"><w:basedOn w:val="A"/><w:rPr><w:b/></w:rPr></w:style>
+    </w:styles>"#
+    );
+    let bytes = docx(
+        r#"<w:p><w:pPr><w:pStyle w:val="A"/></w:pPr><w:r><w:t>Plain</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="B"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Direct</w:t></w:r></w:p>"#,
+        &[("word/styles.xml", &styles)],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(doc.markdown, "Plain\n\n<strong>Direct</strong>\n");
+    let [warning] = doc.report.warnings.as_slice() else {
+        panic!("expected one style warning")
+    };
+    assert_eq!(warning.code, "docx_style_cycle");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use crate::{
     ConversionError, ConversionReport, FileFormat, MarkdownChunk, MarkdownDocument, Ocr, Source,
 };
-use std::io::Write;
+use std::io::{self, Read, Write};
 
 pub(crate) type Chunks<'a> =
     Box<dyn Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a>;
@@ -56,7 +56,31 @@ pub fn convert_to<'a>(
     ocr: Ocr<'a>,
     output: &mut (impl Write + ?Sized),
 ) -> Result<ConversionReport, ConversionError> {
-    consume(iter_markdown(source, format, ocr)?, format, |text| {
+    write_chunks(iter_markdown(source, format, ocr)?, format, output)
+}
+
+/// Write DOCX Markdown and save its embedded PNGs through `save_image`.
+///
+/// The callback receives a suggested file name unique within this conversion
+/// and a stream of the original PNG bytes. Read all bytes before returning a
+/// relative path from the Markdown to the saved image. The caller owns the
+/// destinations and handles cleanup if an error leaves partial output.
+pub fn convert_docx_to_with_images<'a>(
+    source: impl Into<Source<'a>>,
+    ocr: Ocr<'a>,
+    output: &mut (impl Write + ?Sized),
+    mut save_image: impl FnMut(&str, &mut dyn Read) -> io::Result<String>,
+) -> Result<ConversionReport, ConversionError> {
+    let chunk = crate::docx::chunk(source.into(), ocr, Some(&mut save_image))?;
+    write_chunks(std::iter::once(Ok(chunk)), FileFormat::Docx, output)
+}
+
+fn write_chunks(
+    chunks: impl Iterator<Item = Result<MarkdownChunk, ConversionError>>,
+    format: FileFormat,
+    output: &mut (impl Write + ?Sized),
+) -> Result<ConversionReport, ConversionError> {
+    consume(chunks, format, |text| {
         output
             .write_all(text.as_bytes())
             .map_err(ConversionError::Write)

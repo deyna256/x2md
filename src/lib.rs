@@ -22,7 +22,9 @@ use std::io::Read;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
-pub use conversion::{convert, convert_many, convert_to, iter_markdown};
+pub use conversion::{
+    convert, convert_docx_to_with_images, convert_many, convert_to, iter_markdown,
+};
 pub use error::ConversionError;
 
 /// Input formats known to x2md. A missing handler returns `UnsupportedFormat`.

@@ -37,7 +37,7 @@ impl fmt::Display for ConversionError {
                 write!(f, "{format:?} does not support OCR mode {mode:?}.")
             }
             Self::Read(err) => write!(f, "Could not read the input: {err}"),
-            Self::Write(err) => write!(f, "Could not write Markdown: {err}"),
+            Self::Write(err) => write!(f, "Could not write the output: {err}"),
             Self::InvalidDocument(reason) => write!(f, "Invalid document: {reason}"),
             Self::BackendUnavailable(reason) => write!(f, "Backend unavailable: {reason}"),
             Self::BackendFailed(reason) => write!(f, "Backend failed: {reason}"),

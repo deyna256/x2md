@@ -2,27 +2,39 @@ use crate::conversion::Chunks;
 use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, Source};
 use roxmltree::{Document, ParsingOptions};
 use std::fs::File;
-use std::io::{BufReader, Cursor, ErrorKind, Read, Seek};
+use std::io::{self, BufReader, Cursor, ErrorKind, Read, Seek};
 use zip::{ZipArchive, result::ZipError};
 
+mod images;
 mod markdown;
+
+pub(crate) type SaveImage<'a> = dyn FnMut(&str, &mut dyn Read) -> io::Result<String> + 'a;
 
 const MAIN: &str = "word/document.xml";
 const STYLES: &str = "word/styles.xml";
 const NUMBERING: &str = "word/numbering.xml";
 const RELS: &str = "word/_rels/document.xml.rels";
+const PACKAGE_R: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 const MAX_READER_BYTES: u64 = 128 << 20;
 const MAX_BODY_BYTES: u64 = 32 << 20;
 const MAX_METADATA_BYTES: u64 = 4 << 20;
 
 pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
+    Ok(Box::new(std::iter::once(Ok(chunk(source, ocr, None)?))))
+}
+
+pub(crate) fn chunk(
+    source: Source<'_>,
+    ocr: Ocr<'_>,
+    save: Option<&mut SaveImage<'_>>,
+) -> Result<MarkdownChunk, ConversionError> {
     ocr.mode.reject_forced(FileFormat::Docx)?;
-    let chunk = match source {
+    match source {
         Source::Path(path) => {
             let file = File::open(path).map_err(ConversionError::Read)?;
-            convert(BufReader::new(file))
+            convert(BufReader::new(file), save)
         }
-        Source::Bytes(bytes) => convert(Cursor::new(bytes)),
+        Source::Bytes(bytes) => convert(Cursor::new(bytes), save),
         Source::Reader(reader) => {
             let mut bytes = Vec::new();
             reader
@@ -32,19 +44,23 @@ pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>,
             if bytes.len() as u64 > MAX_READER_BYTES {
                 return Err(invalid("DOCX input from a reader exceeds 128 MiB."));
             }
-            convert(Cursor::new(bytes))
+            convert(Cursor::new(bytes), save)
         }
-    }?;
-    Ok(Box::new(std::iter::once(Ok(chunk))))
+    }
 }
 
-fn convert(input: impl Read + Seek) -> Result<MarkdownChunk, ConversionError> {
+fn convert(
+    input: impl Read + Seek,
+    save: Option<&mut SaveImage<'_>>,
+) -> Result<MarkdownChunk, ConversionError> {
     let mut zip = ZipArchive::new(input).map_err(|e| zip_error("ZIP archive", e))?;
     let body = part(&mut zip, MAIN, MAX_BODY_BYTES)?
         .ok_or_else(|| invalid("Missing DOCX word/document.xml."))?;
     let styles = part(&mut zip, STYLES, MAX_METADATA_BYTES)?;
     let numbering = part(&mut zip, NUMBERING, MAX_METADATA_BYTES)?;
     let rels = part(&mut zip, RELS, MAX_METADATA_BYTES)?;
+    let rels = rels.as_deref().map(|text| parse(RELS, text)).transpose()?;
+    let mut images = save.map(|save| images::exporter(&mut zip, rels.as_ref(), save));
 
     markdown::render(
         &parse(MAIN, &body)?,
@@ -58,10 +74,10 @@ fn convert(input: impl Read + Seek) -> Result<MarkdownChunk, ConversionError> {
             .map(|text| parse(NUMBERING, text))
             .transpose()?
             .as_ref(),
-        rels.as_deref()
-            .map(|text| parse(RELS, text))
-            .transpose()?
-            .as_ref(),
+        rels.as_ref(),
+        images
+            .as_mut()
+            .map(|export| export as &mut images::ExportImage<'_>),
     )
 }
 

@@ -45,14 +45,29 @@ bulleted and numbered lists, external `http`, `https` and `mailto` links, and
 simple tables follow the order of the source. The first table row becomes the
 Markdown header. Literal Markdown punctuation is escaped. A missing or unsupported
 link target leaves the label as text and adds a warning. Nested lists are flattened
-and merged cells are simplified. The handler does not preserve bold or italic
-emphasis, images, headers or footers, or fetch linked content.
+and merged cells are simplified. The handler omits headers and footers and does
+not fetch linked content.
+
+Bold and italic use `<strong>` and `<em>` after applying document defaults,
+paragraph and character styles, and direct run formatting. `basedOn` chains
+respect Word's toggle rules; direct run formatting takes precedence. Cyclic
+chains are ignored with a warning. Table and numbering styles are not resolved
+for bold and italic.
 
 Word formulas (OMML) in paragraphs become LaTeX math with `$...$` or `$$...$$`
 delimiters. Formulas in table cells stay inline so the table remains valid.
 Ordinary Word superscript and subscript runs use `<sup>` and `<sub>`. Use a
 Markdown renderer with LaTeX math support. If a formula cannot be converted,
 the handler writes a visible placeholder and records `docx_math_unsupported`.
+
+Use `convert_docx_to_with_images` to export embedded PNGs alongside the
+Markdown. The caller supplies a callback that reads each PNG stream, saves it
+under the suggested name or another name, and returns a safe path relative to
+the Markdown file. `std::io::copy` can write each PNG without buffering it in
+memory. Each PNG from `word/media/` is saved once per conversion and referenced
+in document order, without re-encoding. Images are limited to 32 MiB each and
+128 MiB total. Missing, external or unsupported drawings leave alt text or a
+placeholder and a warning. The other conversion functions omit images.
 
 The handler uses `zip` and `roxmltree` to read UTF-8 XML at the standard Word
 paths. It does not copy the entire archive when given a path or a byte slice.
