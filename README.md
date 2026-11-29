@@ -100,13 +100,16 @@ number. `OcrMode::Force` returns `UnsupportedOcrMode` before reading the input.
 
 Use `FileFormat::Html` to convert a local UTF-8 page's body to Markdown. The
 HTML5 parser accepts omitted closing tags. The handler preserves headings,
-lists, and link destinations, omits script and style content, and never
-fetches linked resources. Unsafe link schemes leave only the link label;
-unsafe image sources are omitted. Image files are not written.
+lists, code indentation, and link destinations, and emits compact tables.
+The first `<base href>` in the head resolves relative links and images if it
+is an absolute HTTP(S) URL. Without a usable base, paths stay relative.
+The handler omits script and style content and never fetches linked resources.
+Unsafe link schemes leave only the link label; unsafe images are omitted.
 
 The handler builds a DOM and returns one chunk. Input is limited to 8 MiB
-and 128 levels of DOM nesting. Invalid UTF-8 and null bytes produce
-`InvalidDocument` errors.
+and 128 levels of DOM nesting. Base URL expansion can add at most 32 MiB to
+link destinations. Exceeding a limit, invalid UTF-8, or null bytes produces an
+`InvalidDocument` error.
 `OcrMode::Force` returns `UnsupportedOcrMode` before reading the input.
 
 ## Markdown and plain text

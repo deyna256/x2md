@@ -15,6 +15,7 @@ htmd = "0.7"
 mt-omml = "0.4"
 mt-tex = "0.4"
 roxmltree = "0.21"
+url = "2.5"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies]
