@@ -18,6 +18,7 @@ pub fn iter_markdown<'a>(
         FileFormat::Txt | FileFormat::Markdown => crate::text::chunks(source.into(), format, ocr),
         FileFormat::Djvu => crate::djvu::chunks(source.into(), ocr),
         FileFormat::Docx => crate::docx::chunks(source.into(), ocr),
+        FileFormat::Html => crate::html::chunks(source.into(), ocr),
         FileFormat::Odt => crate::odt::chunks(source.into(), ocr),
         _ => Err(ConversionError::UnsupportedFormat(format)),
     }

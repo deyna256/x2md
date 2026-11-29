@@ -14,6 +14,7 @@ mod conversion;
 mod djvu;
 mod docx;
 mod error;
+mod html;
 mod markdown;
 mod odt;
 mod package;
@@ -43,6 +44,7 @@ pub enum FileFormat {
     Djvu,
     Csv,
     Tsv,
+    Html,
     Odt,
 }
 
