@@ -3,8 +3,8 @@ use crate::{ConversionError, ConversionWarning, MarkdownChunk};
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
 
-mod emphasis;
-use emphasis::{RunStyle, Styles};
+mod styles;
+use styles::{RunStyle, Styles};
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -33,10 +33,7 @@ pub(super) fn render(
         .then(|| child(root, "body"))
         .flatten()
         .ok_or_else(|| invalid("Missing DOCX document body in word/document.xml."))?;
-    let style_nodes: HashMap<_, _> = elements(styles, W, "style")
-        .filter_map(|n| Some((n.attribute((W, "styleId"))?, n)))
-        .collect();
-    let styles = Styles::new(styles, &style_nodes);
+    let styles = Styles::new(styles);
     let numbers: HashMap<_, _> = elements(numbering, W, "num")
         .filter_map(|n| Some((n.attribute((W, "numId"))?, value(n, "abstractNumId")?)))
         .collect();
@@ -63,40 +60,14 @@ pub(super) fn render(
     let mut warnings = Vec::new();
     let mut previous_list = false;
     let mut text = String::new();
-    // shortcut: Read direct body blocks; add wrappers and layout features when they are needed.
-    for node in body.children() {
+    for node in visible_children(body, false) {
         if node.has_tag_name((W, "p")) {
-            let props = child(node, "pPr");
-            let style_id = props.and_then(|p| value(p, "pStyle"));
-            let style = style_id.and_then(|id| style_nodes.get(id).copied());
-            let style_props = style.and_then(|s| child(s, "pPr"));
-            let heading = props
-                .and_then(|p| value(p, "outlineLvl"))
-                .or_else(|| style_props.and_then(|p| value(p, "outlineLvl")))
-                .and_then(|level| {
-                    level
-                        .parse::<usize>()
-                        .ok()
-                        .filter(|&level| level < 6)
-                        .map(|level| level + 1)
-                })
-                .or_else(|| {
-                    let (name, level) = style.and_then(|s| value(s, "name"))?.split_once(' ')?;
-                    name.eq_ignore_ascii_case("heading").then_some(())?;
-                    level
-                        .parse::<usize>()
-                        .ok()
-                        .filter(|level| (1..=6).contains(level))
-                });
+            let style = styles.paragraph(child(node, "pPr"), &mut warnings);
             let mut marker = "";
             let mut simplified_list = false;
-            if heading.is_none()
-                && let Some(num) = props
-                    .and_then(|p| child(p, "numPr"))
-                    .or_else(|| style_props.and_then(|p| child(p, "numPr")))
-                && let Some(id) = value(num, "numId").filter(|&id| id != "0")
+            if style.heading.is_none()
+                && let Some((id, level)) = style.numbering
             {
-                let level = value(num, "ilvl").unwrap_or("0");
                 let format = numbers
                     .get(id)
                     .and_then(|&id| formats.get(&(id, level)).copied());
@@ -109,13 +80,12 @@ pub(super) fn render(
                 simplified_list = level != "0" || marker.is_empty();
             }
             let list = !marker.is_empty();
-            let layout = if list || heading.is_some() {
+            let layout = if list || style.heading.is_some() {
                 MathLayout::Inline
             } else {
                 MathLayout::Paragraph
             };
             text.clear();
-            let style = styles.paragraph(style_id, &mut warnings);
             inline(
                 &mut text,
                 node,
@@ -123,7 +93,7 @@ pub(super) fn render(
                 &mut warnings,
                 layout,
                 &mut images,
-                style,
+                style.run,
             )?;
             if text.trim().is_empty() {
                 continue;
@@ -138,7 +108,7 @@ pub(super) fn render(
             if !markdown.is_empty() {
                 markdown.push_str(if previous_list && list { "\n" } else { "\n\n" });
             }
-            if let Some(level) = heading {
+            if let Some(level) = style.heading {
                 markdown.push_str(&"######"[..level]);
                 markdown.push(' ');
             } else if list {
@@ -180,10 +150,11 @@ fn table(
     images: &mut Option<&mut ExportImage<'_>>,
     styles: &Styles<'_>,
 ) -> Result<(), ConversionError> {
-    let rows = table.children().filter(|n| n.has_tag_name((W, "tr")));
+    let rows = visible_children(table, false).filter(|n| n.has_tag_name((W, "tr")));
+    let cells = |row| visible_children(row, false).filter(|n| n.has_tag_name((W, "tc")));
     let columns = rows
         .clone()
-        .map(|row| row.children().filter(|n| n.has_tag_name((W, "tc"))).count())
+        .map(|row| cells(row).count())
         .max()
         .unwrap_or(0);
     if columns == 0 {
@@ -198,10 +169,10 @@ fn table(
         }
         out.push('|');
         let mut count = 0;
-        for cell in row.children().filter(|n| n.has_tag_name((W, "tc"))) {
+        for cell in cells(row) {
             if child(cell, "tcPr")
                 .is_some_and(|p| child(p, "gridSpan").is_some() || child(p, "vMerge").is_some())
-                || child(cell, "tbl").is_some()
+                || visible_children(cell, false).any(|n| n.has_tag_name((W, "tbl")))
             {
                 warn(
                     warnings,
@@ -210,17 +181,15 @@ fn table(
                 );
             }
             out.push(' ');
-            for (index, p) in cell
-                .descendants()
+            for (index, p) in visible_children(cell, true)
                 .filter(|n| n.has_tag_name((W, "p")))
                 .enumerate()
             {
                 if index > 0 {
                     out.push_str("<br>");
                 }
-                let style =
-                    styles.paragraph(child(p, "pPr").and_then(|n| value(n, "pStyle")), warnings);
-                inline(out, p, links, warnings, MathLayout::Cell, images, style)?;
+                let style = styles.paragraph(child(p, "pPr"), warnings);
+                inline(out, p, links, warnings, MathLayout::Cell, images, style.run)?;
             }
             out.push_str(" |");
             count += 1;
@@ -255,7 +224,7 @@ fn inline(
     images: &mut Option<&mut ExportImage<'_>>,
     style: RunStyle<'_, '_>,
 ) -> Result<(), ConversionError> {
-    for node in paragraph.children() {
+    for node in visible_children(paragraph, false) {
         if node.has_tag_name((W, "r")) {
             run(out, node, warnings, images, style)?;
         } else if node.has_tag_name((M, "oMath")) || node.has_tag_name((M, "oMathPara")) {
@@ -275,7 +244,7 @@ fn inline(
             if url.is_some() {
                 out.push('[');
             }
-            for child in node.children().filter(|n| n.has_tag_name((W, "r"))) {
+            for child in visible_children(node, false).filter(|n| n.has_tag_name((W, "r"))) {
                 run(out, child, warnings, images, style)?;
             }
             if let Some(url) = url {
@@ -380,6 +349,7 @@ fn run(
             }
             "tab" => out.push_str("&#9;"),
             "br" | "cr" => out.push_str("<br>"),
+            "noBreakHyphen" => out.push('\u{2011}'),
             _ => continue,
         }
         check_size(out)?;
@@ -463,7 +433,7 @@ fn push_text(out: &mut String, text: &str) {
             '\\' => out.push_str("&#92;"),
             '\t' => out.push_str("&#9;"),
             '\r' | '\n' => out.push_str("<br>"),
-            '|' | '[' | ']' | '*' | '_' | '`' | '~' | '#' | '$' => {
+            '|' | '[' | ']' | '*' | '_' | '`' | '~' | '#' | '$' | '!' => {
                 out.push('\\');
                 out.push(c);
             }
@@ -509,6 +479,38 @@ fn escape_paragraph_start(text: &mut String) {
 
 fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
     node.children().find(|n| n.has_tag_name((W, name)))
+}
+
+fn visible_children<'a, 'i>(
+    parent: Node<'a, 'i>,
+    flatten_tables: bool,
+) -> impl Iterator<Item = Node<'a, 'i>> + Clone {
+    let mut children = parent.children();
+    let mut parents = Vec::new();
+    std::iter::from_fn(move || {
+        loop {
+            let Some(node) = children.next() else {
+                children = parents.pop()?;
+                continue;
+            };
+            if !node.is_element() {
+                continue;
+            }
+            if node.tag_name().namespace() != Some(W) {
+                return Some(node);
+            }
+            let visible = match node.tag_name().name() {
+                "sdt" => child(node, "sdtContent"),
+                "fldSimple" | "ins" | "moveTo" => Some(node),
+                "del" | "moveFrom" => None,
+                "tbl" | "tr" | "tc" if flatten_tables => Some(node),
+                _ => return Some(node),
+            };
+            if let Some(visible) = visible {
+                parents.push(std::mem::replace(&mut children, visible.children()));
+            }
+        }
+    })
 }
 
 fn value<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {

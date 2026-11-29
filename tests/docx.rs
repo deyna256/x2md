@@ -4,7 +4,7 @@ use x2md::{
     ConversionError, FileFormat, Ocr, OcrMode, Source, convert, convert_docx_to_with_images,
     convert_to,
 };
-use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 const MAIN: &str = "word/document.xml";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -49,8 +49,11 @@ fn image_fixture(body: &str, relationships: &str, data: Option<&[u8]>) -> Vec<u8
     let bytes = docx(body, &[(RELS, &rels)]);
     let Some(data) = data else { return bytes };
     let mut zip = ZipWriter::new_append(Cursor::new(bytes)).unwrap();
-    zip.start_file("word/media/plot.png", SimpleFileOptions::default())
-        .unwrap();
+    zip.start_file(
+        "word/media/plot.png",
+        SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+    )
+    .unwrap();
     zip.write_all(data).unwrap();
     zip.finish().unwrap().into_inner()
 }
@@ -140,6 +143,97 @@ fn preserves_literal_text_and_links_in_markdown_cells() {
 }
 
 #[test]
+fn keeps_visible_controls_fields_and_revisions_in_order() {
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>Total: </w:t></w:r>
+          <w:sdt><w:sdtPr><w:alias w:val="Amount"/></w:sdtPr><w:sdtContent>
+            <w:fldSimple w:instr=" MERGEFIELD amount "><w:r><w:t>100</w:t></w:r></w:fldSimple>
+          </w:sdtContent></w:sdt>
+          <w:del><w:r><w:delText> USD</w:delText></w:r></w:del>
+          <w:ins><w:r><w:t> EUR</w:t></w:r></w:ins>
+        </w:p>
+        <w:sdt><w:sdtContent><w:p><w:hyperlink r:id="rId1">
+          <w:ins><w:r><w:t>Reference</w:t></w:r></w:ins>
+        </w:hyperlink></w:p></w:sdtContent></w:sdt>
+        <w:tbl><w:sdt><w:sdtContent><w:tr><w:sdt><w:sdtContent><w:tc>
+          <w:sdt><w:sdtContent><w:p><w:r><w:t>Table value</w:t></w:r></w:p></w:sdtContent></w:sdt>
+        </w:tc></w:sdtContent></w:sdt></w:tr></w:sdtContent></w:sdt></w:tbl>
+        <w:p><w:r><w:t>End.</w:t></w:r></w:p>"#,
+        &[(RELS, &links("https://example.invalid/docx"))],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        "Total: 100 EUR\n\n[Reference](https://example.invalid/docx)\n\n| Table value |\n| --- |\n\nEnd.\n"
+    );
+    assert!(doc.report.warnings.is_empty());
+}
+
+#[test]
+fn inherits_heading_and_numbering_properties_unless_overridden() {
+    let styles = format!(
+        r#"<w:styles xmlns:w="{W}">
+          <w:style w:type="paragraph" w:styleId="BaseHeading">
+            <w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr>
+          </w:style>
+          <w:style w:type="paragraph" w:styleId="ChildHeading"><w:basedOn w:val="BaseHeading"/></w:style>
+          <w:style w:type="paragraph" w:styleId="Title"><w:basedOn w:val="ChildHeading"/></w:style>
+          <w:style w:type="paragraph" w:styleId="BaseList">
+            <w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>
+          </w:style>
+          <w:style w:type="paragraph" w:styleId="List"><w:basedOn w:val="BaseList"/></w:style>
+        </w:styles>"#,
+    );
+    let numbering = format!(
+        r#"<w:numbering xmlns:w="{W}">
+          <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>
+          <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+        </w:numbering>"#,
+    );
+    let bytes = docx(
+        r#"<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Title</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Title"/><w:outlineLvl w:val="2"/></w:pPr><w:r><w:t>Lower</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="BaseHeading"/><w:outlineLvl w:val="9"/></w:pPr><w:r><w:t>Not a heading</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="List"/></w:pPr><w:r><w:t>Item</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="List"/><w:numPr><w:ilvl w:val="0"/></w:numPr></w:pPr><w:r><w:t>Same list</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="List"/><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr><w:r><w:t>Not an item</w:t></w:r></w:p>"#,
+        &[
+            ("word/styles.xml", &styles),
+            ("word/numbering.xml", &numbering),
+        ],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        "# Title\n\n### Lower\n\nNot a heading\n\n- Item\n- Same list\n\nNot an item\n"
+    );
+    assert!(doc.report.warnings.is_empty());
+}
+
+#[test]
+fn keeps_a_literal_exclamation_before_a_link() {
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rId1"><w:r><w:t>Manual</w:t></w:r></w:hyperlink></w:p>"#,
+        &[(RELS, &links("https://example.invalid/manual"))],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        "\\![Manual](https://example.invalid/manual)\n"
+    );
+}
+
+#[test]
+fn preserves_nonbreaking_hyphens() {
+    let bytes = docx(
+        "<w:p><w:r><w:t>Jean</w:t><w:noBreakHyphen/><w:t>Luc</w:t></w:r></w:p>",
+        &[],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(doc.markdown, "Jean\u{2011}Luc\n");
+}
+
+#[test]
 fn streams_each_png_once_and_keeps_its_document_positions() {
     let second = DRAWING.replace("rImage", "rAgain");
     let bytes = image_fixture(
@@ -221,6 +315,7 @@ fn rejects_failed_or_incomplete_image_saves_before_writing_markdown() {
         (0, io::ErrorKind::StorageFull),
         (1, io::ErrorKind::InvalidInput),
         (2, io::ErrorKind::InvalidInput),
+        (3, io::ErrorKind::InvalidData),
     ] {
         let mut output = b"existing".to_vec();
         let result = convert_docx_to_with_images(
@@ -230,15 +325,51 @@ fn rejects_failed_or_incomplete_image_saves_before_writing_markdown() {
             |_name, reader| match mode {
                 0 => Err(io::ErrorKind::StorageFull.into()),
                 1 => Ok("media/not-written.png".into()),
-                _ => {
+                2 => {
                     io::copy(reader, &mut io::sink())?;
                     Ok("../outside.png".into())
+                }
+                _ => {
+                    io::copy(reader, &mut io::sink())?;
+                    Err(io::ErrorKind::InvalidData.into())
                 }
             },
         );
         assert!(matches!(result, Err(ConversionError::Write(e)) if e.kind() == kind));
         assert_eq!(output, b"existing");
     }
+}
+
+#[test]
+fn reports_a_corrupt_png_as_an_input_error() {
+    let mut bytes = image_fixture(
+        &format!("<w:p><w:r>{DRAWING}</w:r></w:p>"),
+        &format!(r#"<Relationship Id="rImage" Type="{R}/image" Target="media/plot.png"/>"#),
+        Some(PNG),
+    );
+    let start = ZipArchive::new(Cursor::new(&bytes))
+        .unwrap()
+        .by_name_raw(b"word/media/plot.png")
+        .unwrap()
+        .data_start()
+        .unwrap() as usize;
+    bytes[start + PNG.len() - 1] ^= 1;
+
+    let mut output = b"existing".to_vec();
+    let result = convert_docx_to_with_images(
+        bytes.as_slice(),
+        Ocr::default(),
+        &mut output,
+        |name, image| {
+            io::copy(image, &mut io::sink())?;
+            Ok(name.into())
+        },
+    );
+    assert!(
+        matches!(result, Err(ConversionError::InvalidDocument(ref reason)) if reason.contains("PNG")),
+        "{result:?}"
+    );
+    assert_eq!(output, b"existing");
 }
 
 #[test]

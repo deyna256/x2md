@@ -2,7 +2,7 @@ use super::{PACKAGE_R, SaveImage, invalid, zip_error};
 use crate::ConversionError;
 use roxmltree::Document;
 use std::collections::HashMap;
-use std::io::{self, Read, Seek};
+use std::io::{self, ErrorKind, Read, Seek};
 use zip::{ZipArchive, result::ZipError};
 
 pub(super) type ExportImage<'a> = dyn FnMut(&str) -> Result<Option<String>, ConversionError> + 'a;
@@ -55,8 +55,16 @@ pub(super) fn exporter<'a>(
 
         let name = format!("image-{:03}.png", exported.len() + 1);
         // Include the signature we already read. Allow one extra byte to detect a bad ZIP size.
-        let mut stream = signature.as_slice().chain(entry).take(size + 1);
-        let path = save(&name, &mut stream).map_err(ConversionError::Write)?;
+        let mut image = ImageReader {
+            inner: signature.as_slice().chain(entry).take(size + 1),
+            error: None,
+        };
+        let path = save(&name, &mut image);
+        if let Some(error) = image.error {
+            return Err(zip_error("PNG image", error.into()));
+        }
+        let path = path.map_err(ConversionError::Write)?;
+        let mut stream = image.inner;
         let remaining = stream.limit();
         if remaining > 1 {
             return Err(output_error(
@@ -80,6 +88,25 @@ pub(super) fn exporter<'a>(
         total += size;
         exported.insert(part, path.clone());
         Ok(Some(path))
+    }
+}
+
+struct ImageReader<R> {
+    inner: R,
+    error: Option<io::Error>,
+}
+
+impl<R: Read> Read for ImageReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self.inner.read(buf) {
+            Err(error) if error.kind() != ErrorKind::Interrupted => {
+                // The callback can return errors from either the ZIP reader or its writer.
+                let reported = io::Error::new(error.kind(), error.to_string());
+                self.error.get_or_insert(error);
+                Err(reported)
+            }
+            result => result,
+        }
     }
 }
 

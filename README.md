@@ -48,6 +48,11 @@ link target leaves the label as text and adds a warning. Nested lists are flatte
 and merged cells are simplified. The handler omits headers and footers and does
 not fetch linked content.
 
+The handler keeps the visible content of content controls, simple fields, and
+tracked insertions and moves. It does not include deleted revision content.
+Heading levels and list properties follow paragraph styles and their `basedOn`
+chains unless overridden on the paragraph.
+
 Bold and italic use `<strong>` and `<em>` after applying document defaults,
 paragraph and character styles, and direct run formatting. `basedOn` chains
 respect Word's toggle rules; direct run formatting takes precedence. Cyclic
