@@ -233,3 +233,34 @@ fn rejects_bad_packages_and_forced_ocr_and_preserves_read_errors() {
         matches!(convert(&path, Epub, Ocr::default()), Err(ConversionError::Read(e)) if e.kind() == std::io::ErrorKind::NotFound)
     );
 }
+
+#[test]
+fn html_content_selection_does_not_remove_epub_chapter_content() {
+    use x2md::{ConversionOptions, HtmlContent};
+
+    for media_type in ["text/html", "application/xhtml+xml"] {
+        let manifest =
+            format!(r#"<item id="first" href="chapter.html" media-type="{media_type}"/>"#);
+        let bytes = book(
+            &manifest,
+            r#"<itemref idref="first"/>"#,
+            &[(
+                "OPS/chapter.html",
+                br#"<html xmlns="http://www.w3.org/1999/xhtml"><body>
+                <nav>Chapter navigation</nav><main><p>Chapter body.</p></main>
+                <footer>Chapter notes</footer></body></html>"#,
+            )],
+        );
+        let options = ConversionOptions {
+            html_content: HtmlContent::Main,
+            ..Default::default()
+        };
+        let document = convert(bytes.as_slice(), Epub, options).unwrap();
+        let original = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
+
+        assert_eq!(document.markdown, original.markdown);
+        assert!(document.markdown.contains("Chapter navigation"));
+        assert!(document.markdown.contains("Chapter notes"));
+        assert!(document.report.warnings.is_empty());
+    }
+}

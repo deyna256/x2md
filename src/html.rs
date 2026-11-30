@@ -1,5 +1,5 @@
-use crate::conversion::Chunks;
-use crate::{ConversionError, FileFormat, MarkdownChunk, Ocr, Source};
+use crate::conversion::{Chunks, warn};
+use crate::{ConversionError, ConversionOptions, FileFormat, HtmlContent, MarkdownChunk, Source};
 use htmd::{
     Element, HtmlToMarkdown,
     element_handler::{Context, ContextKind, HandlerResult, Handlers},
@@ -7,6 +7,7 @@ use htmd::{
     options::Options,
 };
 use std::{
+    collections::HashSet,
     fs::File,
     io::Read,
     sync::{
@@ -20,9 +21,15 @@ pub(crate) const MAX_BYTES: usize = 8 << 20;
 pub(crate) const MAX_DEPTH: usize = 128;
 const MAX_LINK_GROWTH: usize = 32 << 20;
 const LINK_BOUNDARY: char = '\0';
+const SKIPPED_TAGS: &[&str] = &[
+    "head", "script", "style", "template", "iframe", "object", "embed",
+];
 
-pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
-    ocr.mode.reject_forced(FileFormat::Html)?;
+pub(crate) fn chunks<'a>(
+    source: Source<'a>,
+    options: ConversionOptions<'a>,
+) -> Result<Chunks<'a>, ConversionError> {
+    options.ocr.mode.reject_forced(FileFormat::Html)?;
     let owned;
     let bytes = match source {
         Source::Bytes(bytes) => bytes,
@@ -35,7 +42,10 @@ pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>,
             &owned
         }
     };
-    Ok(Box::new(std::iter::once(Ok(render(bytes)?))))
+    Ok(Box::new(std::iter::once(Ok(render_content(
+        bytes,
+        options.html_content,
+    )?))))
 }
 
 fn read(reader: impl Read) -> Result<Vec<u8>, ConversionError> {
@@ -48,6 +58,10 @@ fn read(reader: impl Read) -> Result<Vec<u8>, ConversionError> {
 }
 
 pub(crate) fn render(bytes: &[u8]) -> Result<MarkdownChunk, ConversionError> {
+    render_content(bytes, HtmlContent::Body)
+}
+
+fn render_content(bytes: &[u8], content: HtmlContent) -> Result<MarkdownChunk, ConversionError> {
     if bytes.len() > MAX_BYTES {
         return Err(invalid("HTML input exceeds 8 MiB."));
     }
@@ -57,30 +71,83 @@ pub(crate) fn render(bytes: &[u8]) -> Result<MarkdownChunk, ConversionError> {
             err.valid_up_to()
         ))
     })?;
-    render_markup(text)
+    render_markup_content(text, content)
 }
 
 pub(crate) fn render_markup(text: &str) -> Result<MarkdownChunk, ConversionError> {
+    render_markup_content(text, HtmlContent::Body)
+}
+
+fn render_markup_content(
+    text: &str,
+    content: HtmlContent,
+) -> Result<MarkdownChunk, ConversionError> {
     if text.contains(LINK_BOUNDARY) {
         return Err(invalid("HTML contains a null character."));
     }
-    static CONVERTER: OnceLock<HtmlToMarkdown> = OnceLock::new();
-    let default = CONVERTER.get_or_init(|| converter(None));
+    let default = default_converter();
     let tree = default
         .html_to_tree(text)
         .map_err(|_| invalid("Could not parse HTML."))?;
-    check_depth(tree.root())?;
-    let base = document_base(&tree.root()).map(|url| {
+    let root = tree.root();
+    check_depth(root.clone())?;
+    let base = document_base(&root);
+    let mut warnings = Vec::new();
+    if content == HtmlContent::Main {
+        let mut regions = Vec::new();
+        find_regions(root.clone(), true, &mut regions);
+        if regions.is_empty() {
+            find_regions(root.clone(), false, &mut regions);
+        }
+        if regions.len() == 1 {
+            let mut tags = HashSet::new();
+            omitted_tags(&regions[0], &mut tags);
+            let tags = tags.iter().map(String::as_str).collect::<Vec<_>>();
+            let markdown = render_node(regions.remove(0), base.clone(), &tags)?;
+            if !markdown.trim().is_empty() {
+                return Ok(MarkdownChunk {
+                    markdown,
+                    backends: vec!["htmd"],
+                    warnings,
+                    ..Default::default()
+                });
+            }
+        }
+        warn(
+            &mut warnings,
+            "html_main_content_fallback",
+            "No unique nonempty main region or article; converted the full HTML body.",
+        );
+    }
+    Ok(MarkdownChunk {
+        markdown: render_node(root, base, &[])?,
+        backends: vec!["htmd"],
+        warnings,
+        ..Default::default()
+    })
+}
+
+fn default_converter() -> &'static HtmlToMarkdown {
+    static CONVERTER: OnceLock<HtmlToMarkdown> = OnceLock::new();
+    CONVERTER.get_or_init(|| converter(None, &[]))
+}
+
+fn render_node(
+    node: Node<'_>,
+    base: Option<Url>,
+    omitted: &[&str],
+) -> Result<String, ConversionError> {
+    let base = base.map(|url| {
         Arc::new(Base {
             url,
             growth: AtomicUsize::new(0),
         })
     });
-    let with_base = base.as_ref().map(|base| converter(Some(Arc::clone(base))));
-    let mut markdown = with_base
+    let custom = (base.is_some() || !omitted.is_empty()).then(|| converter(base.clone(), omitted));
+    let mut markdown = custom
         .as_ref()
-        .unwrap_or(default)
-        .convert(tree)
+        .unwrap_or(default_converter())
+        .convert(node)
         .map_err(|_| invalid("Could not convert HTML to Markdown."))?;
     if base.is_some_and(|base| base.growth.load(Relaxed) > MAX_LINK_GROWTH) {
         return Err(invalid(
@@ -94,11 +161,54 @@ pub(crate) fn render_markup(text: &str) -> Result<MarkdownChunk, ConversionError
     if !markdown.is_empty() {
         markdown.push('\n');
     }
-    Ok(MarkdownChunk {
-        markdown,
-        backends: vec!["htmd"],
-        ..Default::default()
-    })
+    Ok(markdown)
+}
+
+fn has_role(node: &Node<'_>, role: &str) -> bool {
+    node.attr("role")
+        .is_some_and(|roles| roles.split_ascii_whitespace().any(|value| value == role))
+}
+
+fn omit_from_main(node: &Node<'_>) -> bool {
+    node.tag_name()
+        .is_some_and(|tag| SKIPPED_TAGS.contains(&tag) || matches!(tag, "nav" | "aside"))
+        || has_role(node, "navigation")
+        || has_role(node, "complementary")
+}
+
+fn find_regions<'a>(node: Node<'a>, main: bool, regions: &mut Vec<Node<'a>>) {
+    if regions.len() == 2 || omit_from_main(&node) {
+        return;
+    }
+    let matches = if main {
+        node.tag_name() == Some("main") || has_role(&node, "main")
+    } else {
+        node.tag_name() == Some("article")
+    };
+    if matches {
+        regions.push(node);
+        return;
+    }
+    let mut child = node.first_child();
+    while let Some(node) = child {
+        child = node.next_sibling();
+        find_regions(node, main, regions);
+        if regions.len() == 2 {
+            break;
+        }
+    }
+}
+
+fn omitted_tags(node: &Node<'_>, tags: &mut HashSet<String>) {
+    if omit_from_main(node) {
+        if let Some(tag) = node.tag_name() {
+            tags.insert(tag.to_owned());
+        }
+        return;
+    }
+    for child in node.children().iter() {
+        omitted_tags(&child, tags);
+    }
 }
 
 struct Base {
@@ -106,17 +216,15 @@ struct Base {
     growth: AtomicUsize,
 }
 
-fn converter(base: Option<Arc<Base>>) -> HtmlToMarkdown {
-    HtmlToMarkdown::builder()
+fn converter(base: Option<Arc<Base>>, omitted: &[&str]) -> HtmlToMarkdown {
+    let mut builder = HtmlToMarkdown::builder()
         .scripting_enabled(false)
         .options(Options {
             bare_pre_as_code_block: true,
             pad_table_cells: false,
             ..Options::default()
         })
-        .skip_tags(vec![
-            "head", "script", "style", "template", "iframe", "object", "embed",
-        ])
+        .skip_tags(SKIPPED_TAGS.to_vec())
         .add_handler(
             vec!["em", "i", "strong", "b"],
             |handlers: &dyn Handlers, element: &Element| {
@@ -132,8 +240,20 @@ fn converter(base: Option<Arc<Base>>) -> HtmlToMarkdown {
             move |handlers: &dyn Handlers, element: &Element| {
                 safe_link(handlers, element, base.as_deref())
             },
-        )
-        .build()
+        );
+    if !omitted.is_empty() {
+        builder = builder.add_handler(
+            omitted.to_vec(),
+            |handlers: &dyn Handlers, element: &Element| {
+                if omit_from_main(element.node) {
+                    None
+                } else {
+                    handlers.fallback(element)
+                }
+            },
+        );
+    }
+    builder.build()
 }
 
 fn document_base(root: &Node<'_>) -> Option<Url> {

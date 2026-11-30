@@ -29,7 +29,9 @@ reader (`Source::Reader`). Readers must implement `Read + Send` so the chunk
 iterator can move between threads.
 
 The caller selects the format and owns the output. Supply `Ocr { mode, languages }`
-to override the default.
+to override the default. The four general conversion functions also accept
+`ConversionOptions` to configure HTML content selection alongside OCR. Use an
+explicit `Ocr::default()` or `ConversionOptions::default()` when passing defaults.
 
 - `convert_to` writes fragments in order and retains all warnings for the final report.
   The caller flushes buffered writers. An error after a write can leave partial output.
@@ -135,6 +137,33 @@ The first `<base href>` in the head resolves relative links and images if it
 is an absolute HTTP(S) URL. Without a usable base, paths stay relative.
 The handler omits script and style content and never fetches linked resources.
 Unsafe link schemes leave only the link label; unsafe images are omitted.
+
+To omit page navigation and sidebars, opt in to `HtmlContent::Main`:
+
+```rust
+use x2md::{convert, ConversionOptions, FileFormat, HtmlContent};
+
+let options = ConversionOptions {
+    html_content: HtmlContent::Main,
+    ..Default::default()
+};
+let page = b"<nav>Menu</nav><main><h1>Guide</h1><p>Read this.</p></main>";
+let document = convert(page.as_slice(), FileFormat::Html, options).unwrap();
+```
+
+This mode selects a unique outermost `<main>` or element with `role="main"`.
+If neither exists, it selects a unique outermost `<article>`. Within that region,
+`nav`, `aside`, and elements with `navigation` or `complementary` roles are omitted;
+article headers and source notes remain. Selection and rendering use the same
+DOM, preserving inline code, preformatted indentation, tables and the original
+base URL. Candidates inside omitted elements are ignored.
+
+If the region is missing, ambiguous, or renders to empty Markdown, the handler
+converts the full body and emits `html_main_content_fallback`. This is semantic
+region selection, not heuristic article detection: pages without suitable markup
+retain their full body. `HtmlContent::Body` is the default, and existing calls
+that pass `Ocr` keep full-body conversion. Other formats, including EPUB chapters,
+ignore the HTML content setting.
 
 The handler builds a DOM and returns one chunk. Input is limited to 8 MiB
 and 128 levels of DOM nesting. Base URL expansion can add at most 32 MiB to

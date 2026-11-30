@@ -1,6 +1,6 @@
 use crate::{
-    ConversionError, ConversionReport, ConversionWarning, FileFormat, MarkdownChunk,
-    MarkdownDocument, Ocr, Source,
+    ConversionError, ConversionOptions, ConversionReport, ConversionWarning, FileFormat,
+    MarkdownChunk, MarkdownDocument, Ocr, Source,
 };
 use std::io::{self, Read, Write};
 
@@ -21,9 +21,11 @@ pub(crate) fn warn(warnings: &mut Vec<ConversionWarning>, code: &'static str, me
 pub fn iter_markdown<'a>(
     source: impl Into<Source<'a>>,
     format: FileFormat,
-    ocr: Ocr<'a>,
+    options: impl Into<ConversionOptions<'a>>,
 ) -> Result<impl Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a, ConversionError>
 {
+    let options = options.into();
+    let ocr = options.ocr;
     match format {
         FileFormat::Csv | FileFormat::Tsv => crate::table::chunks(source.into(), format, ocr),
         FileFormat::Txt | FileFormat::Markdown => crate::text::chunks(source.into(), format, ocr),
@@ -31,7 +33,7 @@ pub fn iter_markdown<'a>(
         FileFormat::Djvu => crate::djvu::chunks(source.into(), ocr),
         FileFormat::Docx => crate::docx::chunks(source.into(), ocr),
         FileFormat::Epub => crate::epub::chunks(source.into(), ocr),
-        FileFormat::Html => crate::html::chunks(source.into(), ocr),
+        FileFormat::Html => crate::html::chunks(source.into(), options),
         FileFormat::Odt => crate::odt::chunks(source.into(), ocr),
     }
 }
@@ -40,9 +42,9 @@ pub fn iter_markdown<'a>(
 pub fn convert<'a>(
     source: impl Into<Source<'a>>,
     format: FileFormat,
-    ocr: Ocr<'a>,
+    options: impl Into<ConversionOptions<'a>>,
 ) -> Result<MarkdownDocument, ConversionError> {
-    collect_document(iter_markdown(source, format, ocr)?, format)
+    collect_document(iter_markdown(source, format, options)?, format)
 }
 
 fn collect_document(
@@ -67,10 +69,10 @@ fn collect_document(
 pub fn convert_to<'a>(
     source: impl Into<Source<'a>>,
     format: FileFormat,
-    ocr: Ocr<'a>,
+    options: impl Into<ConversionOptions<'a>>,
     output: &mut (impl Write + ?Sized),
 ) -> Result<ConversionReport, ConversionError> {
-    write_chunks(iter_markdown(source, format, ocr)?, format, output)
+    write_chunks(iter_markdown(source, format, options)?, format, output)
 }
 
 /// Write DOCX Markdown and save its embedded PNGs through `save_image`.
@@ -116,8 +118,9 @@ fn write_chunks(
 /// Convert one input at a time in caller order, stopping after the first error.
 pub fn convert_many<'a, S: Into<Source<'a>>>(
     inputs: impl IntoIterator<Item = (S, FileFormat)>,
-    ocr: Ocr<'a>,
+    options: impl Into<ConversionOptions<'a>>,
 ) -> impl Iterator<Item = Result<MarkdownDocument, ConversionError>> {
+    let options = options.into();
     let mut jobs = inputs.into_iter().fuse();
     let mut stopped = false;
     std::iter::from_fn(move || {
@@ -125,7 +128,7 @@ pub fn convert_many<'a, S: Into<Source<'a>>>(
             return None;
         }
         let (source, format) = jobs.next()?;
-        let result = convert(source, format, ocr);
+        let result = convert(source, format, options);
         stopped = result.is_err();
         Some(result)
     })

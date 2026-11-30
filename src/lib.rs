@@ -84,6 +84,47 @@ pub struct Ocr<'a> {
     pub languages: &'a [Language],
 }
 
+/// Which part of a standalone HTML page to convert.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum HtmlContent {
+    /// Convert the full body, including navigation and footers.
+    #[default]
+    Body,
+    /// Select a unique main region or article, falling back to the full body.
+    Main,
+}
+
+/// Conversion settings. HTML content selection does not apply to EPUB chapters.
+///
+/// Existing callers may continue passing [`Ocr`] directly to the conversion functions.
+///
+/// ```
+/// use x2md::{convert, ConversionOptions, FileFormat, HtmlContent};
+///
+/// let options = ConversionOptions {
+///     html_content: HtmlContent::Main,
+///     ..Default::default()
+/// };
+/// let page = b"<nav>Menu</nav><main><h1>Guide</h1><p>Read this.</p></main>";
+/// let document = convert(page.as_slice(), FileFormat::Html, options)?;
+/// assert_eq!(document.markdown, "# Guide\n\nRead this.\n");
+/// # Ok::<(), x2md::ConversionError>(())
+/// ```
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ConversionOptions<'a> {
+    pub ocr: Ocr<'a>,
+    pub html_content: HtmlContent,
+}
+
+impl<'a> From<Ocr<'a>> for ConversionOptions<'a> {
+    fn from(ocr: Ocr<'a>) -> Self {
+        Self {
+            ocr,
+            ..Self::default()
+        }
+    }
+}
+
 /// A path may be borrowed or owned. A string slice denotes a path.
 /// A borrowed reader must be `Send` and is consumed from its current position.
 pub enum Source<'a> {
