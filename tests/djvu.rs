@@ -50,6 +50,7 @@ fn all_sources_and_both_document_layouts_agree() {
     for src in [
         Source::Reader(&mut reader),
         files.join("book.djvu").into(),
+        files.join("reordered.djvu").into(),
         REORDERED.into(),
         files.join("indirect/index.djvu").into(),
     ] {
@@ -190,10 +191,15 @@ fn rejects_an_invalid_component_offset_before_output() {
     let mut input = BOOK.to_vec();
     let dirm = input.windows(4).position(|tag| tag == b"DIRM").unwrap();
     input[dirm + 11..dirm + 15].copy_from_slice(&0u32.to_be_bytes());
-    let mut output = Vec::new();
-    let error = convert_to(input.as_slice(), Djvu, Ocr::default(), &mut output).unwrap_err();
-    assert!(matches!(error, ConversionError::InvalidDocument(_)));
-    assert!(output.is_empty());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("invalid.djvu");
+    fs::write(&path, &input).unwrap();
+    for source in [Source::Bytes(&input), path.into()] {
+        let mut output = Vec::new();
+        let error = convert_to(source, Djvu, Ocr::default(), &mut output).unwrap_err();
+        assert!(matches!(error, ConversionError::InvalidDocument(_)));
+        assert!(output.is_empty());
+    }
 }
 
 #[test]
@@ -207,16 +213,21 @@ fn iterator_can_resume_after_a_page_error_while_writer_stops_at_it() {
     bytes[tag..tag + 4].copy_from_slice(b"TXTa");
     bytes[tag + 8..tag + 11].copy_from_slice(&[0, 1, 0]);
     let bytes = djvu_rs::djvm::merge(&[&bytes, LAST_PAGE]).unwrap();
-    let mut pages = iter_markdown(bytes.as_slice(), Djvu, Ocr::default()).unwrap();
-    assert_eq!(pages.next().unwrap().unwrap().markdown, FIRST);
-    assert_eq!(pages.next().unwrap().unwrap().warnings.len(), 1);
-    assert!(
-        matches!(pages.next(), Some(Err(ConversionError::InvalidDocument(message))) if message.contains("page 3"))
-    );
-    let fourth = pages.next().unwrap().unwrap();
-    assert_eq!(fourth.page.unwrap().get(), 4);
-    assert_eq!(fourth.markdown, format!("\n\n{LAST}"));
-    assert!(pages.next().is_none());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("broken-page.djvu");
+    fs::write(&path, &bytes).unwrap();
+    for source in [Source::Bytes(&bytes), path.into()] {
+        let mut pages = iter_markdown(source, Djvu, Ocr::default()).unwrap();
+        assert_eq!(pages.next().unwrap().unwrap().markdown, FIRST);
+        assert_eq!(pages.next().unwrap().unwrap().warnings.len(), 1);
+        assert!(
+            matches!(pages.next(), Some(Err(ConversionError::InvalidDocument(message))) if message.contains("page 3"))
+        );
+        let fourth = pages.next().unwrap().unwrap();
+        assert_eq!(fourth.page.unwrap().get(), 4);
+        assert_eq!(fourth.markdown, format!("\n\n{LAST}"));
+        assert!(pages.next().is_none());
+    }
     let mut output = Vec::new();
     let err = convert_to(bytes.as_slice(), Djvu, Ocr::default(), &mut output).unwrap_err();
     assert_eq!(output, FIRST.as_bytes());

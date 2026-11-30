@@ -8,7 +8,7 @@ mod text;
 
 pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
     ocr.mode.reject_forced(FileFormat::Djvu)?;
-    let book = Book::open(source)?;
+    let mut book = Book::open(source)?;
     let mut has_text = false;
     let pages = (0..book.page_count()).map(move |index| {
         let text = book.page_text(index).map_err(|err| {

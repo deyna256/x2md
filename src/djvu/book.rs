@@ -6,7 +6,13 @@ mod bundle;
 #[cfg(any(unix, windows, target_os = "wasi"))]
 mod files;
 
-pub(super) enum Book {
+pub(super) struct Book {
+    document: Parsed,
+    #[cfg(any(unix, windows, target_os = "wasi"))]
+    text_file: Option<std::fs::File>,
+}
+
+enum Parsed {
     Bundled(Document),
     Eager(DjVuDocument),
 }
@@ -27,13 +33,41 @@ impl Book {
                 Cow::Owned(bytes)
             }
         };
-        Self::parse(bytes, |_| {
+        let document = Parsed::parse(bytes, |_| {
             Err(invalid_document(
                 "Indirect DjVu requires a path to the index and its sibling files.",
             ))
+        })?;
+        Ok(Self {
+            document,
+            #[cfg(any(unix, windows, target_os = "wasi"))]
+            text_file: None,
         })
     }
 
+    pub(super) fn page_count(&self) -> usize {
+        self.document.inner().page_count()
+    }
+
+    pub(super) fn page_text(&mut self, index: usize) -> Result<Option<String>, DocError> {
+        let page = self.document.inner().page(index)?;
+        #[cfg(any(unix, windows, target_os = "wasi"))]
+        if let Some(file) = &mut self.text_file {
+            return files::page_text(file, page);
+        }
+        let layer = if matches!(self.document, Parsed::Bundled(_)) && self.page_count() > 1 {
+            // The clone shares bundled bytes and drops its materialized chunks after this read.
+            page.clone().text_layer_shared()?
+        } else {
+            let layer = page.text_layer_shared()?;
+            page.evict_render_cache();
+            layer
+        };
+        Ok(layer.map(|layer| Arc::unwrap_or_clone(layer).text))
+    }
+}
+
+impl Parsed {
     fn parse(
         bytes: Cow<'_, [u8]>,
         open_indirect: impl FnOnce(&[u8]) -> Result<DjVuDocument, ConversionError>,
@@ -72,28 +106,11 @@ impl Book {
             .map_err(invalid_document)
     }
 
-    fn document(&self) -> &DjVuDocument {
+    fn inner(&self) -> &DjVuDocument {
         match self {
             Self::Bundled(doc) => doc.inner(),
             Self::Eager(doc) => doc,
         }
-    }
-
-    pub(super) fn page_count(&self) -> usize {
-        self.document().page_count()
-    }
-
-    pub(super) fn page_text(&self, index: usize) -> Result<Option<String>, DocError> {
-        let page = self.document().page(index)?;
-        let layer = if matches!(self, Self::Bundled(_)) && self.page_count() > 1 {
-            // The clone shares bundled bytes and drops its materialized chunks after this read.
-            page.clone().text_layer_shared()?
-        } else {
-            let layer = page.text_layer_shared()?;
-            page.evict_render_cache();
-            layer
-        };
-        Ok(layer.map(|layer| Arc::unwrap_or_clone(layer).text))
     }
 }
 

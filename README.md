@@ -268,10 +268,13 @@ After a DjVu page fails to decode, `iter_markdown` can advance to the next page.
 
 An indirect DjVu needs a path to its index and regular component files beside it.
 The handler opens these files relative to the index directory, with symlinks
-disabled for components. It reads every component while opening the document,
-before yielding a page or writing output. A read error identifies the component.
-Self-contained files also stay in memory. Bundles whose components are stored
-out of directory order require a temporary reordered copy during opening.
+disabled for components. Before yielding a page, it opens every component and
+copies embedded text chunks to an anonymous temporary file. A read error
+identifies the component. For self-contained paths on Unix, Windows and WASI,
+the converter indexes page headers and reads text ranges from the original file
+on demand. It skips image payloads. Peak memory depends on the directory,
+bookmarks, page index and largest individual text layer. Byte and reader inputs
+keep their in-memory behavior, including reordering a bundle when needed.
 
 `OcrMode::Auto` and `OcrMode::Off` both use the text layer. A page without
 extractable text yields an empty chunk with a `missing_text_layer` warning and
