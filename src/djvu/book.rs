@@ -1,15 +1,21 @@
 use crate::{ConversionError, Source};
 use djvu_rs::{DjVuDocument, DocError, Document, iff};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
 use std::{borrow::Cow, sync::Arc};
 
 mod bundle;
 #[cfg(any(unix, windows, target_os = "wasi"))]
 mod files;
+#[cfg(not(target_arch = "wasm32"))]
+mod render;
 
 pub(super) struct Book {
     document: Parsed,
     #[cfg(any(unix, windows, target_os = "wasi"))]
     text_file: Option<std::fs::File>,
+    #[cfg(not(target_arch = "wasm32"))]
+    render_source: render::RenderSource,
 }
 
 enum Parsed {
@@ -19,34 +25,62 @@ enum Parsed {
 
 impl Book {
     pub(super) fn open(source: Source<'_>) -> Result<Self, ConversionError> {
-        let bytes = match source {
-            #[cfg(any(unix, windows, target_os = "wasi"))]
-            Source::Path(path) => return files::open(&path),
-            #[cfg(not(any(unix, windows, target_os = "wasi")))]
-            Source::Path(path) => Cow::Owned(std::fs::read(path).map_err(ConversionError::Read)?),
-            Source::Bytes(bytes) => Cow::Borrowed(bytes),
-            Source::Reader(reader) => {
-                let mut bytes = Vec::new();
-                reader
-                    .read_to_end(&mut bytes)
-                    .map_err(ConversionError::Read)?;
-                Cow::Owned(bytes)
-            }
-        };
-        let document = Parsed::parse(bytes, |_| {
-            Err(invalid_document(
-                "Indirect DjVu requires a path to the index and its sibling files.",
-            ))
-        })?;
-        Ok(Self {
-            document,
-            #[cfg(any(unix, windows, target_os = "wasi"))]
-            text_file: None,
-        })
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let allow_indirect = matches!(&source, Source::Path(_));
+            let input = crate::input::InputFile::open(source, "DjVu")?;
+            let mut book = files::open(input.path(), allow_indirect)?;
+            book.render_source.input = input;
+            Ok(book)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let bytes = match source {
+                #[cfg(any(unix, windows, target_os = "wasi"))]
+                Source::Path(path) => return files::open(&path, true),
+                #[cfg(not(any(unix, windows, target_os = "wasi")))]
+                Source::Path(path) => {
+                    Cow::Owned(std::fs::read(path).map_err(ConversionError::Read)?)
+                }
+                Source::Bytes(bytes) => Cow::Borrowed(bytes),
+                Source::Reader(reader) => {
+                    let mut bytes = Vec::new();
+                    reader
+                        .read_to_end(&mut bytes)
+                        .map_err(ConversionError::Read)?;
+                    Cow::Owned(bytes)
+                }
+            };
+            let document = Parsed::parse(bytes, |_| {
+                Err(invalid_document(
+                    "Indirect DjVu requires a path to the index and its sibling files.",
+                ))
+            })?;
+            Ok(Self {
+                document,
+                #[cfg(any(unix, windows, target_os = "wasi"))]
+                text_file: None,
+            })
+        }
     }
 
     pub(super) fn page_count(&self) -> usize {
         self.document.inner().page_count()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn render_path(&mut self) -> Result<&Path, ConversionError> {
+        self.render_source.path(self.document.inner())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn resolution(&self, index: usize) -> Result<(u32, u16), ConversionError> {
+        let page = self
+            .document
+            .inner()
+            .page(index)
+            .map_err(invalid_document)?;
+        Ok((u32::from(page.width().max(page.height())), page.dpi()))
     }
 
     pub(super) fn page_text(&mut self, index: usize) -> Result<Option<String>, DocError> {

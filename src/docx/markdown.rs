@@ -1,5 +1,6 @@
 use super::{PACKAGE_R, images::ExportImage, invalid};
-use crate::markdown::{escape_paragraph_start, push_destination, push_text};
+use crate::conversion::warn;
+use crate::markdown::{escape_paragraph_start, push_destination, push_inline_math, push_text};
 use crate::{ConversionError, ConversionWarning, MarkdownChunk};
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
@@ -294,21 +295,7 @@ fn math(
         out.push_str(latex);
         out.push_str("\n$$\n\n");
     } else {
-        if out.ends_with('$') {
-            out.push(' ');
-        }
-        out.push('$');
-        if display {
-            out.push_str(r"\displaystyle ");
-        }
-        for c in latex.chars() {
-            match c {
-                '|' if matches!(layout, MathLayout::Cell) => out.push_str(r"\|"),
-                '\r' | '\n' => out.push(' '),
-                _ => out.push(c),
-            }
-        }
-        out.push('$');
+        push_inline_math(out, latex, matches!(layout, MathLayout::Cell), display);
     }
     check_size(out)
 }
@@ -473,16 +460,6 @@ fn elements<'a, 'i>(
     doc.into_iter()
         .flat_map(|doc| doc.root_element().children())
         .filter(move |n| n.has_tag_name((ns, name)))
-}
-
-fn warn(warnings: &mut Vec<ConversionWarning>, code: &'static str, message: &str) {
-    if !warnings.iter().any(|warning| warning.code == code) {
-        warnings.push(ConversionWarning {
-            code,
-            message: message.into(),
-            page: None,
-        });
-    }
 }
 
 fn check_size(markdown: &str) -> Result<(), ConversionError> {

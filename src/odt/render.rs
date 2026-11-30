@@ -1,6 +1,6 @@
 use super::styles::{RunStyle, Styles, number};
 use super::{TABLE, TEXT};
-use crate::markdown::{escape_paragraph_start, push_destination, push_text};
+use crate::markdown::{escape_paragraph_start, push_destination, push_inline_math, push_text};
 use crate::package::{
     self,
     images::{Pngs, SaveImage, relative_path},
@@ -404,18 +404,7 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
     fn math(&mut self, formula: Option<String>, line: &mut Inline<'_>) {
         line.flush_space();
         if let Some(formula) = formula {
-            if line.out.ends_with('$') {
-                line.out.push(' ');
-            }
-            line.out.push('$');
-            for c in formula.trim().chars() {
-                match c {
-                    '|' if line.cell => line.out.push_str(r"\|"),
-                    '\r' | '\n' => line.out.push(' '),
-                    _ => line.out.push(c),
-                }
-            }
-            line.out.push('$');
+            push_inline_math(line.out, formula.trim(), line.cell, false);
         } else {
             line.out.push_str(r"\[Unsupported object\]");
             self.warn(
@@ -426,13 +415,7 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
     }
 
     fn warn(&mut self, code: &'static str, message: &str) {
-        if !self.warnings.iter().any(|warning| warning.code == code) {
-            self.warnings.push(ConversionWarning {
-                code,
-                message: message.into(),
-                page: None,
-            });
-        }
+        crate::conversion::warn(&mut self.warnings, code, message);
     }
 }
 

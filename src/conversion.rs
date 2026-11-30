@@ -1,10 +1,21 @@
 use crate::{
-    ConversionError, ConversionReport, FileFormat, MarkdownChunk, MarkdownDocument, Ocr, Source,
+    ConversionError, ConversionReport, ConversionWarning, FileFormat, MarkdownChunk,
+    MarkdownDocument, Ocr, Source,
 };
 use std::io::{self, Read, Write};
 
 pub(crate) type Chunks<'a> =
     Box<dyn Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a>;
+
+pub(crate) fn warn(warnings: &mut Vec<ConversionWarning>, code: &'static str, message: &str) {
+    if !warnings.iter().any(|warning| warning.code == code) {
+        warnings.push(ConversionWarning {
+            code,
+            message: message.into(),
+            page: None,
+        });
+    }
+}
 
 /// Read appendable chunks in order. Each handler chooses its chunk size.
 pub fn iter_markdown<'a>(

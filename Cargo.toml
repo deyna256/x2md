@@ -25,6 +25,7 @@ url = "2.5"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+image = { version = "0.25", default-features = false, features = ["pnm"] }
 pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_8125", "thread_safe"] }
 
 [target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies]

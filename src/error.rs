@@ -1,6 +1,12 @@
 use crate::{FileFormat, OcrMode};
 use std::{error::Error, fmt, io};
 
+pub(crate) fn temporary_error(format: &str, error: io::Error) -> ConversionError {
+    ConversionError::BackendFailed(format!(
+        "Could not access temporary {format} storage: {error}"
+    ))
+}
+
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ConversionError {

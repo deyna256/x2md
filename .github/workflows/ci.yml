@@ -27,7 +27,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      - run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils tesseract-ocr-eng tesseract-ocr
+      - run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils djvulibre-bin tesseract-ocr-eng tesseract-ocr-rus tesseract-ocr
       - name: Verify the installed tessdata_fast model
         run: |
           model=$(dpkg -L tesseract-ocr-eng | grep '/eng.traineddata$')
@@ -52,7 +52,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen-cli@0.2.130
-      - run: cargo test --locked --target wasm32-unknown-unknown --test wasm_pdf
+      - run: cargo test --locked --target wasm32-unknown-unknown --test wasm_pdf --test wasm_djvu
         env:
           CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
       - run: just publish-check

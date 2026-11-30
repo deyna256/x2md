@@ -1,5 +1,5 @@
 //! Native Markdown conversion. The caller supplies the input format and owns the output.
-//! DjVu conversion reads the embedded text layer one page at a time.
+//! DjVu conversion uses embedded text and local OCR one page at a time.
 
 //! ```no_run
 //! use std::{io::Write, path::Path};
@@ -16,7 +16,10 @@ mod docx;
 mod epub;
 mod error;
 mod html;
+#[cfg(not(target_arch = "wasm32"))]
+mod input;
 mod markdown;
+mod ocr;
 mod odt;
 mod package;
 mod pdf;

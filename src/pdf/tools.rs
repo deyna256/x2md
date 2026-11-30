@@ -1,9 +1,14 @@
-use crate::ConversionError;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ocr::run;
+use crate::{
+    ConversionError,
+    ocr::{checked, page_text},
+};
 use std::{
     fs::File,
-    io::{self, BufReader, Seek},
+    io::{BufReader, Seek},
     path::Path,
-    process::{Command, Output, Stdio},
+    process::Command,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -51,6 +56,7 @@ pub(super) fn split_pages(
             .arg(path)
             .arg(format!("{first}-{last}"))
             .args(["--", "--split-pages", "page-%d.pdf"]),
+        "PDF",
         first,
     )?;
     Ok(())
@@ -63,6 +69,7 @@ pub(super) fn poppler_text(path: &Path, number: usize) -> Result<String, Convers
             .args(["-enc", "UTF-8", "-f", &page, "-l", &page, "-nopgbrk"])
             .arg(path)
             .arg("-"),
+        "PDF",
         number,
     )
 }
@@ -100,6 +107,7 @@ pub(super) fn visible_image(
                 ])
                 .arg(path)
                 .stdout(image.try_clone().map_err(super::scratch_error)?),
+            "PDF",
             number,
         )?;
         "poppler"
@@ -125,39 +133,4 @@ fn is_blank(image: &mut File) -> Result<bool, png::DecodingError> {
         }
     }
     Ok(true)
-}
-
-pub(super) fn page_text(command: &mut Command, page: usize) -> Result<String, ConversionError> {
-    let output = checked(command, page)?;
-    String::from_utf8(output.stdout).map_err(|_| {
-        let tool = command.get_program().to_string_lossy();
-        ConversionError::BackendFailed(format!("{tool} returned invalid UTF-8 on PDF page {page}."))
-    })
-}
-
-fn checked(command: &mut Command, page: usize) -> Result<Output, ConversionError> {
-    let output = run(command)?;
-    if !output.status.success() {
-        let tool = command.get_program().to_string_lossy();
-        return Err(ConversionError::BackendFailed(format!(
-            "{tool} failed on PDF page {page} ({}).",
-            output.status
-        )));
-    }
-    Ok(output)
-}
-
-fn run(command: &mut Command) -> Result<Output, ConversionError> {
-    command
-        .env("LC_ALL", "C")
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|err| {
-            let tool = command.get_program().to_string_lossy();
-            if err.kind() == io::ErrorKind::NotFound {
-                ConversionError::BackendUnavailable(format!("{tool} is missing from PATH."))
-            } else {
-                ConversionError::BackendFailed(format!("Could not run {tool}: {err}"))
-            }
-        })
 }

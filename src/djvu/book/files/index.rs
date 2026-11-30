@@ -16,6 +16,7 @@ fn truncated() -> ConversionError {
 pub(super) fn scan(
     input: &mut (impl Read + Seek),
     mut spool: Option<&mut File>,
+    includes: &mut Vec<Option<String>>,
 ) -> Result<Vec<u8>, ConversionError> {
     let size = input
         .seek(SeekFrom::End(0))
@@ -37,7 +38,14 @@ pub(super) fn scan(
         return Err(truncated());
     }
     let mut output = header.to_vec();
-    form(&mut reader, 12..end, &mut output, &mut spool, true)?;
+    form(
+        &mut reader,
+        12..end,
+        &mut output,
+        &mut spool,
+        includes,
+        true,
+    )?;
     Ok(output)
 }
 
@@ -46,6 +54,7 @@ fn form(
     range: Range<u64>,
     out: &mut Vec<u8>,
     spool: &mut Option<&mut File>,
+    includes: &mut Vec<Option<String>>,
     root: bool,
 ) -> Result<(), ConversionError> {
     if range.end - range.start < 4 {
@@ -79,7 +88,7 @@ fn form(
         match id {
             b"FORM" if catalog => {
                 components.insert(pos, at);
-                form(input, start..end, out, spool, false)?;
+                form(input, start..end, out, spool, includes, false)?;
             }
             b"DIRM" if catalog => {
                 if directory.is_some() {
@@ -98,6 +107,19 @@ fn form(
                 };
                 out.extend(offset.to_be_bytes());
                 out.extend(len.to_be_bytes());
+            }
+            b"INCL" => {
+                let mut name = Vec::new();
+                input
+                    .take(u64::from(len.min(4096)))
+                    .read_to_end(&mut name)
+                    .map_err(ConversionError::Read)?;
+                includes.push(
+                    (len <= 4096)
+                        .then(|| String::from_utf8(name).ok())
+                        .flatten(),
+                );
+                out.truncate(at);
             }
             b"NAVM" if catalog => copy(input, len, out)?,
             b"INFO" => copy(input, len.min(10), out)?,
@@ -193,7 +215,7 @@ mod tests {
         file.seek_relative(image_size.into()).unwrap();
         file.write_all(&page[16..]).unwrap();
         let mut input = Counted { file, read: 0 };
-        let index = scan(&mut input, None).unwrap();
+        let index = scan(&mut input, None, &mut Vec::new()).unwrap();
         assert!(index.windows(4).any(|tag| tag == b"TXTz"));
         assert!(input.read < 64 * 1024, "read {} bytes", input.read);
     }

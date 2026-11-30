@@ -1,16 +1,17 @@
 mod encoding;
 #[cfg(not(target_arch = "wasm32"))]
 mod input;
-mod ocr;
 #[cfg(not(target_arch = "wasm32"))]
 mod raster;
 mod tools;
 
 use self::encoding::repair_text;
 #[cfg(not(target_arch = "wasm32"))]
-use self::input::{PageFiles, PdfFile};
-use self::ocr::{OcrEngine, Tesseract};
+use self::input::PageFiles;
 use crate::conversion::Chunks;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::input::InputFile;
+use crate::ocr::{OcrEngine, Tesseract};
 use crate::{ConversionError, ConversionWarning, MarkdownChunk, Ocr, OcrMode, Source};
 use pdf_oxide::{
     PdfDocument, PdfImageHandle,
@@ -20,7 +21,14 @@ use pdf_oxide::{
 use std::{io, num::NonZeroUsize, path::Path};
 
 pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
-    chunks_with(source, ocr, Tesseract)
+    chunks_with(
+        source,
+        ocr,
+        Tesseract {
+            format: "PDF",
+            dpi: None,
+        },
+    )
 }
 
 fn chunks_with<'a>(
@@ -29,7 +37,7 @@ fn chunks_with<'a>(
     mut engine: impl OcrEngine + 'a,
 ) -> Result<Chunks<'a>, ConversionError> {
     #[cfg(not(target_arch = "wasm32"))]
-    let file = PdfFile::open(source)?;
+    let file = InputFile::open(source, "PDF")?;
     #[cfg(not(target_arch = "wasm32"))]
     let (doc, count, mut files, split_tagged) = {
         let large = file.path().metadata().map_err(ConversionError::Read)?.len() > 8 * 1024 * 1024;
@@ -270,7 +278,7 @@ fn pdf_error(error: pdf_oxide::error::Error) -> ConversionError {
 }
 
 fn scratch_error(error: io::Error) -> ConversionError {
-    ConversionError::BackendFailed(format!("Could not access temporary PDF storage: {error}"))
+    crate::error::temporary_error("PDF", error)
 }
 
 #[cfg(test)]

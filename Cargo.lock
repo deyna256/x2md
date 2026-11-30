@@ -2584,6 +2584,7 @@ dependencies = [
  "djvu-rs",
  "encoding_rs",
  "htmd",
+ "image",
  "mt-mathml",
  "mt-omml",
  "mt-tex",

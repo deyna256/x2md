@@ -16,6 +16,24 @@ pub(crate) fn push_text(out: &mut String, text: &str) {
     }
 }
 
+pub(crate) fn push_inline_math(out: &mut String, latex: &str, cell: bool, display: bool) {
+    if out.ends_with('$') {
+        out.push(' ');
+    }
+    out.push('$');
+    if display {
+        out.push_str(r"\displaystyle ");
+    }
+    for c in latex.chars() {
+        match c {
+            '|' if cell => out.push_str(r"\|"),
+            '\r' | '\n' => out.push(' '),
+            _ => out.push(c),
+        }
+    }
+    out.push('$');
+}
+
 pub(crate) fn push_destination(out: &mut String, destination: &str) {
     for c in destination.chars() {
         match c {

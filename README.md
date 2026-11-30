@@ -256,41 +256,51 @@ policy and a streaming writer can retain partial output on error.
 
 ## DjVu
 
-The built-in handler uses the Rust crate `djvu-rs`. It loads a self-contained DjVu
-from a path, bytes or a reader, then decodes the embedded text one page at a time.
-Multi-page DjVu documents use the `DIRM` directory. The handler supports version 1
-and reports other versions with `ConversionError::UnsupportedVersion`.
-Pages follow the DjVu directory order. Both `iter_markdown` and `convert_to` stream
-the decoded output. `convert` and each result of `convert_many` collect the same
-text and diagnostics in memory.
-After a DjVu page fails to decode, `iter_markdown` can advance to the next page.
-`convert` and `convert_to` return the first error. A writer keeps any earlier output.
+The handler reads embedded text with `djvu-rs` and recognizes scans with
+DjVuLibre and Tesseract. Each chunk is one page, including empty pages, in
+DjVu directory order. `DIRM` version 1 is supported; other versions return
+`UnsupportedVersion`.
 
-An indirect DjVu needs a path to its index and regular component files beside it.
-The handler opens these files relative to the index directory, with symlinks
-disabled for components. Before yielding a page, it opens every component and
-copies embedded text chunks to an anonymous temporary file. A read error
-identifies the component. For self-contained paths on Unix, Windows and WASI,
-the converter indexes page headers and reads text ranges from the original file
-on demand. It skips image payloads. Peak memory depends on the directory,
-bookmarks, page index and largest individual text layer. Byte and reader inputs
-keep their in-memory behavior, including reordering a bundle when needed.
+| OCR mode | Behavior |
+| --- | --- |
+| `Auto` | Keep nonempty embedded text; recognize pages with missing or empty text. |
+| `Off` | Read only embedded text, without external tools. Pages without text report `missing_text_layer`. |
+| `Force` | Ignore embedded text and recognize visible page content. |
 
-`OcrMode::Auto` and `OcrMode::Off` both use the text layer. A page without
-extractable text yields an empty chunk with a `missing_text_layer` warning and
-its one-based page number. `OcrMode::Force` returns `UnsupportedOcrMode` before
-reading the source. OCR language settings have no effect on embedded text.
+OCR needs `ddjvu`, Tesseract 5 and the requested Russian/English `tessdata_fast`
+language files. Set `TESSDATA_PREFIX` if the files are outside Tesseract's data
+directory. An empty language list uses Tesseract's default. On Debian/Ubuntu,
+install `djvulibre-bin`, `tesseract-ocr`, `tesseract-ocr-eng` and `tesseract-ocr-rus`.
 
-Text-bearing pages are separated by a blank line. A word split at a hyphen is
-rejoined only when the same page contains the intact spelling, with a hyphenated
-spelling taking precedence. When an adjacent operator (such as `=`, `+` or `≤`)
-indicates a math expression, the handler preserves its spelling and spacing. Blank lines
-separate paragraphs for CR, LF and CRLF line endings.
+Pages are rendered in grayscale at a 2200-pixel long edge. White pages skip OCR.
+Visible pages with no recognized text report `ocr_empty`; sparse or decorative
+captions can be missed. OCR does not rebuild headings, formulas or table layout.
+Reports list `djvu-rs`, plus `djvulibre` and `tesseract` when used. Missing tools
+return `BackendUnavailable`; rendering, OCR or language-data failures return
+`BackendFailed`.
 
-Conversion is synchronous. In an async worker, run it on the worker's blocking thread pool.
+Path inputs read text on demand and skip image data during indexing. Keep files
+available and unchanged during iteration. On native targets, bytes and readers
+use private temporary files, also in Off mode. Temporary files are removed when
+the iterator is dropped. The caller sets time and memory limits; use `TMPDIR`
+to keep temporary files off memory-backed storage.
+
+An indirect DjVu needs a path to its index and regular component files beside
+it. Components are checked before the first page; symlinks are rejected. OCR
+uses private copies, and INCL references must name components in the document.
+
+On wasm32, bytes/readers support embedded text without a filesystem; paths need
+a host filesystem. Auto returns `BackendUnavailable` when a page needs OCR;
+Force returns it before reading the input. Off remains text-only.
+
+Text pages are separated by a blank line. Split words are rejoined only when
+the same page contains the intact spelling; uncertain breaks are kept.
+The iterator can continue after a page error. `convert` and `convert_to` stop at
+the first error; a writer keeps earlier output. Conversion is synchronous;
+async workers should use a blocking thread or subprocess.
 
 ## Development
 
-Install the PDF tools listed above and English OCR data for the integration tests.
+Install the PDF tools, DjVuLibre and Russian/English OCR data listed above for the integration tests.
 Run `just ci` to check formatting, run Clippy and tests, and build the release crate.
 See [Contributing](CONTRIBUTING.md#checks) for individual commands.
