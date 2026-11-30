@@ -149,10 +149,10 @@ fn relocate_directory(
     let (count, rest) = rest.split_at_mut_checked(2).ok_or_else(bad)?;
     let count = usize::from(u16::from_be_bytes(count.try_into().unwrap()));
     let offsets = rest.get_mut(..count * 4).ok_or_else(bad)?;
-    for field in offsets.chunks_exact_mut(4) {
-        let original = u32::from_be_bytes((&*field).try_into().unwrap());
+    for field in offsets.as_chunks_mut::<4>().0 {
+        let original = u32::from_be_bytes(*field);
         let mapped = *components.get(&u64::from(original)).ok_or_else(bad)?;
-        field.copy_from_slice(&u32::try_from(mapped).map_err(|_| bad())?.to_be_bytes());
+        *field = u32::try_from(mapped).map_err(|_| bad())?.to_be_bytes();
     }
     Ok(())
 }
