@@ -1,6 +1,6 @@
 # Contributing to x2md
 
-Use plain English in issues, commits, documentation and code comments. See the [README](README.md) for the public API.
+Use plain English in issues, commits, documentation and code comments. See the [conversion guide](docs/conversion.md) for the public API.
 
 ## No signatures
 
@@ -157,6 +157,8 @@ Keep shared documentation in Markdown. Distinguish planned behaviour from what t
 | document | covers |
 |---|---|
 | [README](README.md) | what x2md is and how to start |
+| [Conversion guide](docs/conversion.md) | public API, format support and runtime dependencies |
+| [Benchmark](docs/benchmarks/README.md) | PDF measurements and methodology |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | how to propose, make and review a change |
 
 Update affected docs and links in the same change. Give each rule one home.
