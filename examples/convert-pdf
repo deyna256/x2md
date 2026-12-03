@@ -17,7 +17,7 @@ worker=$(realpath -e -- "$worker")
 tmp=$(mktemp -- "$(dirname -- "$output")/.x2md.XXXXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 env_args=(--setenv=PATH "--setenv=X2MD_PAGE_SECONDS=${X2MD_PAGE_SECONDS:-30}" "--setenv=OMP_THREAD_LIMIT=${OMP_THREAD_LIMIT:-1}")
-for name in TESSDATA_PREFIX LD_LIBRARY_PATH TMPDIR; do
+for name in TESSDATA_PREFIX LD_LIBRARY_PATH TMPDIR X2MD_OCR_WORKERS; do
     if [[ -v $name ]]; then env_args+=("--setenv=$name"); fi
 done
 # The service manager expands argument values and uses $$ for a literal dollar.

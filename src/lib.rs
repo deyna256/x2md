@@ -1,5 +1,5 @@
 //! Native Markdown conversion. The caller supplies the input format and owns the output.
-//! DjVu conversion uses embedded text and local OCR one page at a time.
+//! PDF and DjVu conversion use embedded text and local page OCR.
 
 //! ```no_run
 //! use std::{io::Write, path::Path};
@@ -36,6 +36,7 @@ pub use conversion::{
     iter_markdown,
 };
 pub use error::ConversionError;
+pub use ocr::OcrPool;
 
 /// Input formats supported by x2md.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

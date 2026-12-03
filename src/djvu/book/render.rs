@@ -11,14 +11,14 @@ use std::{
     fs::File,
     io::Write,
     path::{Path, PathBuf},
+    sync::Arc,
 };
-use tempfile::{NamedTempFile, TempDir, TempPath};
+use tempfile::NamedTempFile;
 
 pub(super) struct RenderSource {
-    pub input: InputFile,
+    pub input: Arc<InputFile>,
     indirect: Option<(Dir, Vec<u8>)>,
     includes: Vec<Option<String>>,
-    prepared: Option<(TempDir, TempPath)>,
     validated: bool,
 }
 
@@ -29,15 +29,14 @@ impl RenderSource {
         includes: Vec<Option<String>>,
     ) -> Self {
         Self {
-            input: InputFile::Path(path),
+            input: Arc::new(InputFile::Path(path)),
             indirect,
             includes,
-            prepared: None,
             validated: false,
         }
     }
 
-    pub fn path(&mut self, document: &DjVuDocument) -> Result<&Path, ConversionError> {
+    pub fn input(&mut self, document: &DjVuDocument) -> Result<Arc<InputFile>, ConversionError> {
         if !self.validated {
             let components = document.component_directory().map_err(invalid_document)?;
             let names: HashSet<_> = components
@@ -68,14 +67,14 @@ impl RenderSource {
                     NamedTempFile::new_in(staged.path()).map_err(|e| temporary_error("DjVu", e))?;
                 file.write_all(index)
                     .map_err(|e| temporary_error("DjVu", e))?;
-                self.prepared = Some((staged, file.into_temp_path()));
+                self.input = Arc::new(InputFile::StagedDirectory {
+                    index: file.into_temp_path(),
+                    _directory: staged,
+                });
             }
             self.validated = true;
         }
-        Ok(self
-            .prepared
-            .as_ref()
-            .map_or_else(|| self.input.path(), |(_, path)| path.as_ref()))
+        Ok(Arc::clone(&self.input))
     }
 }
 
@@ -105,13 +104,16 @@ mod tests {
         let path = source.path().join("book.djvu");
         std::fs::write(&path, index).unwrap();
         let mut book = Book::open(Source::from(path)).unwrap();
-        assert!(book.render_source.prepared.is_none());
-        let staged = book.render_path().unwrap().to_path_buf();
+        assert!(!book.render_source.validated);
+        let render_input = book.render_input().unwrap();
+        let staged = render_input.path();
         let parent = staged.parent().unwrap().to_path_buf();
         assert_ne!(parent, source.path());
         assert_eq!(std::fs::read(parent.join("index.djvu")).unwrap(), scan);
-        assert_eq!(book.render_path().unwrap(), staged);
+        assert_eq!(book.render_input().unwrap().path(), staged);
         drop(book);
+        assert!(staged.exists());
+        drop(render_input);
         assert!(!parent.exists());
         assert!(source.path().join("index.djvu").exists());
     }

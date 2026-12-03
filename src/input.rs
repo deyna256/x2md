@@ -3,13 +3,17 @@ use std::{
     io::{self, BufWriter, Read, Write},
     path::{Path, PathBuf},
 };
-use tempfile::{NamedTempFile, TempPath};
+use tempfile::{NamedTempFile, TempDir, TempPath};
 
 // External renderers need random access. Keep a stable filename for a borrowed stream
 // without holding the document in memory or copying path inputs.
 pub(crate) enum InputFile {
     Path(PathBuf),
     Staged(TempPath),
+    StagedDirectory {
+        index: TempPath,
+        _directory: TempDir,
+    },
 }
 
 impl InputFile {
@@ -39,6 +43,7 @@ impl InputFile {
         match self {
             Self::Path(path) => path,
             Self::Staged(path) => path,
+            Self::StagedDirectory { index, .. } => index,
         }
     }
 }

@@ -1,15 +1,15 @@
 use std::collections::HashSet;
 
-pub(super) fn markdown(text: String, after_text: bool) -> String {
+pub(super) fn markdown(text: String) -> String {
     let boundaries = ['\0', '\u{000b}', '\u{000c}', '\u{001d}', '\u{001f}'];
-    if !after_text && text.trim().len() == text.len() && !text.contains(boundaries) {
+    if text.trim().len() == text.len() && !text.contains(boundaries) {
         return repair_breaks(text);
     }
     let mut markdown = String::with_capacity(text.len() + 2);
     for paragraph in text.split(boundaries) {
         let paragraph = paragraph.trim();
         if !paragraph.is_empty() {
-            if after_text || !markdown.is_empty() {
+            if !markdown.is_empty() {
                 markdown.push_str("\n\n");
             }
             markdown.push_str(paragraph);
@@ -81,10 +81,10 @@ mod tests {
     fn keeps_uncertain_breaks_and_paragraph_boundaries() {
         let text = "some thing something some-\nthing\x1funknown- word\x0b some-\n\nthing";
         assert_eq!(
-            markdown(text.into(), false),
+            markdown(text.into()),
             "some thing something something\n\nunknown- word\n\nsome-\n\nthing"
         );
-        assert_eq!(markdown(" \0\x0b\x1d\x1f ".into(), true), "");
+        assert_eq!(markdown(" \0\x0b\x1d\x1f ".into()), "");
     }
 
     #[test]
@@ -96,14 +96,11 @@ mod tests {
             "offset\noff-\nset = difference",
             "offset; value = (off- set)",
         ] {
-            assert_eq!(markdown(formula.into(), false), formula);
+            assert_eq!(markdown(formula.into()), formula);
         }
+        assert_eq!(markdown("n-node and n- node".into()), "n-node and n-node");
         assert_eq!(
-            markdown("n-node and n- node".into(), false),
-            "n-node and n-node"
-        );
-        assert_eq!(
-            markdown("offset = 0. Экономика Эконо- мика".into(), false),
+            markdown("offset = 0. Экономика Эконо- мика".into()),
             "offset = 0. Экономика Экономика"
         );
     }
@@ -112,10 +109,10 @@ mod tests {
     fn repairs_across_one_line_ending_and_preserves_blank_lines_verbatim() {
         for ending in ["\n", "\r", "\r\n"] {
             let text = format!("something some-{ending}thing");
-            assert_eq!(markdown(text, false), "something something");
+            assert_eq!(markdown(text), "something something");
             for second in ["\n", "\r", "\r\n"] {
                 let blank = format!("something some-{ending} \t{second}thing");
-                assert_eq!(markdown(blank.clone(), false), blank);
+                assert_eq!(markdown(blank.clone()), blank);
             }
         }
     }

@@ -1,6 +1,6 @@
 use crate::{
     ConversionError, ConversionReport, ConversionWarning, FileFormat, MarkdownChunk,
-    MarkdownDocument, Ocr, Source,
+    MarkdownDocument, Ocr, OcrPool, Source,
 };
 use std::io::{self, Read, Write};
 
@@ -24,15 +24,53 @@ pub fn iter_markdown<'a>(
     ocr: Ocr<'a>,
 ) -> Result<impl Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a, ConversionError>
 {
+    iter_markdown_inner(source.into(), format, ocr, None)
+}
+
+fn iter_markdown_inner<'a>(
+    source: Source<'a>,
+    format: FileFormat,
+    ocr: Ocr<'a>,
+    pool: Option<&'a OcrPool>,
+) -> Result<Chunks<'a>, ConversionError> {
     match format {
-        FileFormat::Csv | FileFormat::Tsv => crate::table::chunks(source.into(), format, ocr),
-        FileFormat::Txt | FileFormat::Markdown => crate::text::chunks(source.into(), format, ocr),
-        FileFormat::Pdf => crate::pdf::chunks(source.into(), ocr),
-        FileFormat::Djvu => crate::djvu::chunks(source.into(), ocr),
-        FileFormat::Docx => crate::docx::chunks(source.into(), ocr),
-        FileFormat::Epub => crate::epub::chunks(source.into(), ocr),
-        FileFormat::Html => crate::html::chunks(source.into(), ocr),
-        FileFormat::Odt => crate::odt::chunks(source.into(), ocr),
+        FileFormat::Csv | FileFormat::Tsv => crate::table::chunks(source, format, ocr),
+        FileFormat::Txt | FileFormat::Markdown => crate::text::chunks(source, format, ocr),
+        FileFormat::Pdf => crate::pdf::chunks(source, ocr, pool),
+        FileFormat::Djvu => crate::djvu::chunks(source, ocr, pool),
+        FileFormat::Docx => crate::docx::chunks(source, ocr),
+        FileFormat::Epub => crate::epub::chunks(source, ocr),
+        FileFormat::Html => crate::html::chunks(source, ocr),
+        FileFormat::Odt => crate::odt::chunks(source, ocr),
+    }
+}
+
+impl OcrPool {
+    /// Read chunks in document order, preparing later pages while a PDF or DjVu
+    /// page is being recognized. Dropping the iterator cancels jobs that have not
+    /// started. Running jobs finish and keep their input alive until then.
+    pub fn iter_markdown<'a>(
+        &'a self,
+        source: impl Into<Source<'a>>,
+        format: FileFormat,
+        ocr: Ocr<'a>,
+    ) -> Result<
+        impl Iterator<Item = Result<MarkdownChunk, ConversionError>> + Send + 'a,
+        ConversionError,
+    > {
+        iter_markdown_inner(source.into(), format, ocr, Some(self))
+    }
+
+    /// Write ordered chunks using this OCR pool. The caller owns and flushes the
+    /// writer. An error can leave output from earlier pages.
+    pub fn convert_to<'a>(
+        &'a self,
+        source: impl Into<Source<'a>>,
+        format: FileFormat,
+        ocr: Ocr<'a>,
+        output: &mut (impl Write + ?Sized),
+    ) -> Result<ConversionReport, ConversionError> {
+        write_chunks(self.iter_markdown(source, format, ocr)?, format, output)
     }
 }
 
