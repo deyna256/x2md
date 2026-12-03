@@ -23,8 +23,14 @@ pub(super) fn pdfium() -> Option<&'static Pdfium> {
     LIBRARY.as_ref()
 }
 
-pub(super) fn render_if_needed(
-    images: &[pdf_oxide::PdfImageHandle<'_>],
+pub(super) fn has_large_jpx(images: &[pdf_oxide::PdfImageHandle<'_>]) -> bool {
+    images.iter().any(|image| {
+        u64::from(image.width) * u64::from(image.height) > u64::from(2 * RASTER_EDGE).pow(2)
+            && image.filter_chain.contains(&PdfFilter::JPXDecode)
+    })
+}
+
+pub(super) fn render_if_available(
     path: &Path,
     index: usize,
     output: &mut File,
@@ -32,13 +38,6 @@ pub(super) fn render_if_needed(
     let Some(library) = pdfium() else {
         return Ok(false);
     };
-    let needs_reduction = images.iter().any(|image| {
-        u64::from(image.width) * u64::from(image.height) > u64::from(2 * RASTER_EDGE).pow(2)
-            && image.filter_chain.contains(&PdfFilter::JPXDecode)
-    });
-    if !needs_reduction {
-        return Ok(false);
-    }
     // Poppler remains usable for documents that PDFium cannot open.
     let Some(page_index) = i32::try_from(index).ok() else {
         return Ok(false);

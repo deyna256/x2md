@@ -7,6 +7,9 @@ description = "Convert documents and ebooks to Markdown"
 repository = "https://github.com/deyna256/x2md"
 include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/README.md", "/LICENSE"]
 
+[features]
+tesseract-lib = ["dep:tesseract-plumbing"]
+
 [dependencies]
 csv = "1.4"
 djvu-rs = "0.46.0"
@@ -27,6 +30,8 @@ zip = { version = "9.9", default-features = false, features = ["deflate-flate2-z
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 image = { version = "0.25", default-features = false, features = ["pnm"] }
 pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_8125", "thread_safe"] }
+tesseract-plumbing = { version = "0.8", optional = true }
+tiff = { version = "0.11", default-features = false }
 
 [target.'cfg(any(unix, windows, target_os = "wasi"))'.dependencies]
 cap-fs-ext = "4.0.3"

@@ -1,6 +1,7 @@
 use crate::{FileFormat, OcrMode};
 use std::{error::Error, fmt, io};
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn temporary_error(format: &str, error: io::Error) -> ConversionError {
     ConversionError::BackendFailed(format!(
         "Could not access temporary {format} storage: {error}"

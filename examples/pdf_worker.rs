@@ -10,7 +10,7 @@ use std::{
     thread,
     time::Duration,
 };
-use x2md::{FileFormat, Language, Ocr, iter_markdown};
+use x2md::{FileFormat, Language, Ocr, OcrPool, iter_markdown};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os().skip(1);
@@ -26,7 +26,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         languages: &languages,
         ..Ocr::default()
     };
-    let mut pages = iter_markdown(path, FileFormat::Pdf, ocr)?;
+    let pool = match env::var("X2MD_OCR_WORKERS") {
+        Ok(workers) => Some(OcrPool::new(workers.parse()?)?),
+        Err(env::VarError::NotPresent) => None,
+        Err(error) => return Err(error.into()),
+    };
+    let mut pages: Box<dyn Iterator<Item = _>> = match &pool {
+        Some(pool) => Box::new(pool.iter_markdown(path, FileFormat::Pdf, ocr)?),
+        None => Box::new(iter_markdown(path, FileFormat::Pdf, ocr)?),
+    };
     let timeout: NonZeroU64 = env::var("X2MD_PAGE_SECONDS")
         .unwrap_or_else(|_| "30".into())
         .parse()?;

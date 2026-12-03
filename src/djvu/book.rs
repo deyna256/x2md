@@ -1,7 +1,7 @@
+#[cfg(not(target_arch = "wasm32"))]
+use crate::input::InputFile;
 use crate::{ConversionError, Source};
 use djvu_rs::{DjVuDocument, DocError, Document, iff};
-#[cfg(not(target_arch = "wasm32"))]
-use std::path::Path;
 use std::{borrow::Cow, sync::Arc};
 
 mod bundle;
@@ -28,9 +28,9 @@ impl Book {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let allow_indirect = matches!(&source, Source::Path(_));
-            let input = crate::input::InputFile::open(source, "DjVu")?;
+            let input = InputFile::open(source, "DjVu")?;
             let mut book = files::open(input.path(), allow_indirect)?;
-            book.render_source.input = input;
+            book.render_source.input = Arc::new(input);
             Ok(book)
         }
         #[cfg(target_arch = "wasm32")]
@@ -69,8 +69,8 @@ impl Book {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn render_path(&mut self) -> Result<&Path, ConversionError> {
-        self.render_source.path(self.document.inner())
+    pub(super) fn render_input(&mut self) -> Result<Arc<InputFile>, ConversionError> {
+        self.render_source.input(self.document.inner())
     }
 
     #[cfg(not(target_arch = "wasm32"))]

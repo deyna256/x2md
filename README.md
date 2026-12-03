@@ -39,6 +39,25 @@ to override the default.
 - `convert_many` reads jobs lazily, in order, and stops after the first error. For
   custom error handling or writing large documents, call `convert_to` in a loop.
 
+### Parallel PDF and DjVu OCR
+
+Use `OcrPool::new(worker_count)` with a `NonZeroUsize`, then call
+`pool.convert_to` or `pool.iter_markdown` with the same arguments as the free
+functions. The pool runs rendering and OCR in worker threads while the caller
+continues preparing later pages. Markdown and warnings follow document order.
+Each conversion can have up to twice the worker count in prepared pages,
+including results waiting for an earlier page. Share a pool across conversions
+to cap their combined rendering and OCR concurrency. Dropping an iterator skips
+its queued jobs. Running jobs finish with their inputs held alive.
+
+The pool uses the Tesseract executable by default. On native builds, the
+optional `tesseract-lib` feature links Tesseract 5 and Leptonica via
+`tesseract-plumbing`. The pooled workers then reuse Tesseract sessions for pages
+with the same languages. Building this feature needs the native development
+libraries, `pkg-config` and libclang. Linked Tesseract can print diagnostics to
+stderr. Keep `OMP_THREAD_LIMIT=1` when running
+several OCR workers on a CPU quota sized for one thread per worker.
+
 ## DOCX
 
 Use `FileFormat::Docx` for the main body of a Word document. Headings, flat
@@ -184,7 +203,9 @@ document order. Nonempty pages are separated by a blank line. The Rust crate
 `pdf_oxide` extracts native Markdown, including headings and tables where it
 can identify them.
 
-For scanned pages, install Poppler’s `pdftoppm` and Tesseract 5. Install the
+For scanned pages, install Poppler’s `pdftoppm` and Tesseract 5.
+x2md passes lossless PackBits TIFF rasters with DPI metadata to OCR when
+both tools support TIFF. Builds without TIFF support use PNG. Install the
 [`tessdata_fast` language files](https://github.com/tesseract-ocr/tessdata_fast)
 for the languages you request (`eng.traineddata` or `rus.traineddata`). Set
 `TESSDATA_PREFIX` to their directory if it differs from Tesseract’s data
@@ -241,6 +262,10 @@ Build it once, then pass an input path, an output path and optional OCR language
 cargo build --release --locked --example pdf_worker
 examples/convert-pdf book.pdf book.md rus eng
 ```
+
+Set `X2MD_OCR_WORKERS=2` to use two pooled workers when the job has two cores
+and sufficient memory. Build with `--features tesseract-lib` to reuse an
+in-process Tesseract session in each pool worker.
 
 The launcher limits the process tree to 512 MiB with swap disabled, gives the
 job 300 seconds and allows 30 seconds between pages. Set `X2MD_MEMORY_MAX`,
