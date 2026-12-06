@@ -206,6 +206,47 @@ fn opening_a_pdf_skips_the_attachment() {
 }
 
 #[test]
+fn preserves_page_order_across_extraction_batches() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdf/mixed.pdf");
+    let small = directory.path().join("ten-pages.pdf");
+    assert!(
+        std::process::Command::new("qpdf")
+            .args(["--empty", "--pages"])
+            .arg(source)
+            // Page 9 must differ from every page in the first batch to expose stale files.
+            .args(["4,4,4,4,4,4,4,4,1,4", "--"])
+            .arg(&small)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let large = with_attachment(&small, directory.path());
+    let ocr = Ocr {
+        mode: OcrMode::Off,
+        ..Ocr::default()
+    };
+    let expected = iter_markdown(&small, FileFormat::Pdf, ocr)
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    let actual = iter_markdown(&large, FileFormat::Pdf, ocr)
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(expected.len(), 10);
+    assert_eq!(actual.len(), 10);
+    assert!(actual[7].markdown.contains("Last native page"));
+    assert!(actual[8].markdown.contains("Before table"));
+    for (index, (small, large)) in expected.iter().zip(&actual).enumerate() {
+        assert_eq!(small.page.unwrap().get(), index + 1);
+        assert_eq!(large.page, small.page);
+        assert_eq!(large.markdown, small.markdown, "page {}", index + 1);
+        assert!(large.backends.contains(&"qpdf"));
+    }
+}
+
+#[test]
 fn a_jpx_scan_with_a_native_footer_is_classified_for_ocr() {
     let source = include_bytes!("fixtures/pdf/large-jpx.pdf").as_slice();
     let first = iter_markdown(source, FileFormat::Pdf, Ocr::default())

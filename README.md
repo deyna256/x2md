@@ -137,8 +137,11 @@ The handler omits script and style content and never fetches linked resources.
 Unsafe link schemes leave only the link label; unsafe images are omitted.
 
 The handler builds a DOM and returns one chunk. Input is limited to 8 MiB
-and 128 levels of DOM nesting. Base URL expansion can add at most 32 MiB to
-link destinations. Exceeding a limit, invalid UTF-8, or null bytes produces an
+and 128 levels of DOM nesting. Tables share a budget of 1,000,000 cells,
+estimated by multiplying each table's widest row by its row count, including
+a Markdown delimiter row.
+Base URL expansion can add at most 32 MiB to link destinations.
+Exceeding a limit, invalid UTF-8, or null bytes produces an
 `InvalidDocument` error.
 `OcrMode::Force` returns `UnsupportedOcrMode` before reading the input.
 
@@ -163,7 +166,9 @@ rewritten to anchors in the resulting Markdown.
 A path or byte slice avoids copying the ZIP. `Source::Reader` buffers up to
 128 MiB of archive data for seeking. Each index XML part is limited to 4 MiB,
 each chapter to 8 MiB before parsing, and normalized XHTML to 32 MiB per
-chapter. Total chapter input and Markdown output are capped at 128 MiB each.
+chapter. Each chapter also uses the HTML renderer's nesting, table and
+link-expansion limits. Total chapter input and Markdown output are capped at
+128 MiB each.
 The chapter input budget counts bytes read even when a chapter is skipped;
 repeated spine references count each time the chapter is read.
 ZIP path limits apply after decoding: 255 bytes per component and 65,535 bytes
