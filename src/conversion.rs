@@ -33,6 +33,7 @@ pub fn iter_markdown<'a>(
         FileFormat::Epub => crate::epub::chunks(source.into(), ocr),
         FileFormat::Html => crate::html::chunks(source.into(), ocr),
         FileFormat::Odt => crate::odt::chunks(source.into(), ocr),
+        FileFormat::Pptx => crate::pptx::chunks(source.into(), ocr),
     }
 }
 

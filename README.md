@@ -39,6 +39,30 @@ to override the default.
 - `convert_many` reads jobs lazily, in order, and stops after the first error. For
   custom error handling or writing large documents, call `convert_to` in a loop.
 
+## PPTX
+
+Use `FileFormat::Pptx` for PowerPoint presentations. The handler emits one chunk
+per slide in presentation order, including hidden and empty slides. Chunk page
+numbers are slide numbers. It reads titles, text, explicit lists, simple tables,
+external hyperlinks, picture descriptions, cached chart data and speaker notes.
+It uses the same path, byte slice, reader and writer APIs as the other formats.
+`Auto` and `Off` use embedded content; `Force` returns `UnsupportedOcrMode`.
+
+Shapes follow their source order. The first table row becomes the Markdown
+header. Chart series with different axes retain their own coordinates; nested
+category labels become paths such as `2026 / January`. Notes follow slide text
+under `### Notes`. Chart workbooks are not recalculated and external data are
+not fetched. Images are not rendered or OCRed.
+
+Full master/layout style inheritance, merged cells, SmartArt, alternate content
+and inline emphasis are not supported. Body placeholders use a bullet fallback
+when no explicit paragraph setting overrides it. Each table is limited to
+1,000,000 expanded cells and 32 MiB of Markdown; a whole slide also has a
+32 MiB Markdown limit. XML reads are limited to
+128 MiB cumulatively, with per-part size, node and nesting limits. Exceeding a
+limit returns `InvalidDocument`. A later slide error can leave earlier chunks
+already written by `convert_to`.
+
 ## DOCX
 
 Use `FileFormat::Docx` for the main body of a Word document. Headings, flat

@@ -23,6 +23,7 @@ mod ocr;
 mod odt;
 mod package;
 mod pdf;
+mod pptx;
 mod table;
 mod text;
 
@@ -51,6 +52,7 @@ pub enum FileFormat {
     Tsv,
     Html,
     Odt,
+    Pptx,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
