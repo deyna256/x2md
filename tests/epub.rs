@@ -160,6 +160,35 @@ fn yields_chapters_separately_and_warns_for_a_missing_chapter() {
 }
 
 #[test]
+fn skips_chapters_with_excessive_table_padding_and_keeps_readable_chapters() {
+    let header = "<th>H</th>".repeat(1000);
+    let rows = "<tr><td>x</td></tr>".repeat(1000);
+    let chapter = format!("<table><tr>{header}</tr>{rows}</table>");
+    for media_type in ["application/xhtml+xml", "text/html"] {
+        let manifest = format!(
+            "{}{}",
+            FIRST.replace("application/xhtml+xml", media_type),
+            SECOND,
+        );
+        let bytes = book(
+            &manifest,
+            r#"<itemref idref="first"/><itemref idref="second"/>"#,
+            &[
+                ("Text/z first.xhtml", chapter.as_bytes()),
+                ("Text/a-second.xhtml", b"<p>Readable chapter.</p>"),
+            ],
+        );
+        let doc = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
+        assert_eq!(doc.markdown, "Readable chapter.\n");
+        let [warning] = doc.report.warnings.as_slice() else {
+            panic!("expected a chapter warning")
+        };
+        assert_eq!(warning.code, "epub_skipped_chapter");
+        assert!(warning.message.contains("entry 1"));
+    }
+}
+
+#[test]
 fn distinguishes_unreadable_chapters_from_a_valid_empty_book() {
     let manifest = format!("{FIRST}{SECOND}");
     let spine = r#"<itemref idref="first"/><itemref idref="second"/>"#;

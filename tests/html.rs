@@ -105,6 +105,54 @@ fn does_not_pad_short_table_cells_to_the_longest_cell() {
 }
 
 #[test]
+fn accepts_the_padded_table_cell_limit_and_rejects_one_more_row() {
+    let header = "<th>H</th>".repeat(1000);
+    let rows = "<tr><td>x</td></tr>".repeat(499);
+    let html = format!(
+        "<table><thead><tr>{header}</tr></thead>\
+        <tbody>{rows}</tbody><tfoot>{rows}</tfoot></table>"
+    );
+    let doc = convert(html.as_bytes(), FileFormat::Html, Ocr::default()).unwrap();
+    assert_eq!(doc.markdown.lines().count(), 1000);
+    assert_eq!(doc.markdown.matches('x').count(), 998);
+
+    let html = html.replace("</table>", "<tr><td>Overflow</td></tr></table>");
+    assert!(matches!(
+        convert(html.as_bytes(), FileFormat::Html, Ocr::default()),
+        Err(ConversionError::InvalidDocument(reason)) if reason.contains("table") && reason.contains("1,000,000"),
+    ));
+}
+
+#[test]
+fn shares_the_cell_limit_across_tables() {
+    let header = "<th>H</th>".repeat(1000);
+    let rows = "<tr><td>x</td></tr>".repeat(498);
+    let table = format!("<table><tr>{header}</tr>{rows}</table>");
+    let html = table.repeat(2);
+    let doc = convert(html.as_bytes(), FileFormat::Html, Ocr::default()).unwrap();
+    assert_eq!(doc.markdown.matches('x').count(), 996);
+
+    let html = format!("{html}<table><tr><th>Overflow</th></tr></table>");
+    assert!(matches!(
+        convert(html.as_bytes(), FileFormat::Html, Ocr::default()),
+        Err(ConversionError::InvalidDocument(reason)) if reason.contains("table"),
+    ));
+}
+
+#[test]
+fn counts_nested_table_dimensions_separately() {
+    let header = "<th>H</th>".repeat(1000);
+    let rows = "<tr><td>x</td></tr>".repeat(498);
+    let html = format!(
+        "<table><tr><th>Outer</th></tr><tr><td>\
+        <table><tr>{header}</tr>{rows}</table>Tail</td></tr></table>"
+    );
+    let doc = convert(html.as_bytes(), FileFormat::Html, Ocr::default()).unwrap();
+    assert!(doc.markdown.contains("Outer") && doc.markdown.contains("Tail"));
+    assert_eq!(doc.markdown.matches('x').count(), 498);
+}
+
+#[test]
 fn rejects_invalid_text_and_excessive_nesting() {
     let invalid = convert(b"<p>\xff</p>".as_slice(), FileFormat::Html, Ocr::default()).unwrap_err();
     assert!(
