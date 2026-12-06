@@ -53,7 +53,18 @@ pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>,
         let Some(path) = zip_path(&directory, &item.href) else {
             return Some(skipped());
         };
-        let chapter = match package::text(&mut zip, "EPUB", &path, html::MAX_BYTES as u64) {
+        let chapter = package::text_counted(
+            &mut zip,
+            "EPUB",
+            &path,
+            html::MAX_BYTES as u64,
+            &mut input_bytes,
+        );
+        if input_bytes > MAX_BOOK {
+            finished = true;
+            return Some(Err(invalid("EPUB spine XHTML exceeds 128 MiB.")));
+        }
+        let chapter = match chapter {
             Ok(Some(chapter)) => chapter,
             Ok(None) | Err(ConversionError::InvalidDocument(_)) => return Some(skipped()),
             Err(error) => {
@@ -61,11 +72,6 @@ pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>,
                 return Some(Err(error));
             }
         };
-        input_bytes += chapter.len();
-        if input_bytes > MAX_BOOK {
-            finished = true;
-            return Some(Err(invalid("EPUB spine XHTML exceeds 128 MiB.")));
-        }
         let rendered = if item.xhtml {
             render_xhtml(chapter)
         } else {
