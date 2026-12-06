@@ -44,6 +44,17 @@ pub(crate) fn text(
     name: &str,
     limit: u64,
 ) -> Result<Option<String>, ConversionError> {
+    let mut bytes_read = 0;
+    text_counted(zip, format, name, limit, &mut bytes_read)
+}
+
+pub(crate) fn text_counted(
+    zip: &mut ZipArchive<impl Read + Seek>,
+    format: &str,
+    name: &str,
+    limit: u64,
+    bytes_read: &mut usize,
+) -> Result<Option<String>, ConversionError> {
     let entry = match zip.by_name(name) {
         Ok(entry) => entry,
         Err(ZipError::FileNotFound) => return Ok(None),
@@ -60,15 +71,21 @@ pub(crate) fn text(
     if entry.size() > limit {
         return Err(too_large());
     }
-    let mut text = String::new();
-    entry
-        .take(limit + 1)
-        .read_to_string(&mut text)
-        .map_err(|e| zip_error(format, name, e.into()))?;
-    if text.len() as u64 > limit {
+    let mut bytes = Vec::new();
+    let result = entry.take(limit + 1).read_to_end(&mut bytes);
+    // Failed reads and invalid UTF-8 must still consume the caller's input budget.
+    *bytes_read = bytes_read.saturating_add(bytes.len());
+    result.map_err(|e| zip_error(format, name, e.into()))?;
+    if bytes.len() as u64 > limit {
         return Err(too_large());
     }
-    Ok(Some(text))
+    String::from_utf8(bytes).map(Some).map_err(|e| {
+        zip_error(
+            format,
+            name,
+            std::io::Error::new(ErrorKind::InvalidData, e).into(),
+        )
+    })
 }
 
 pub(crate) fn parse<'a>(

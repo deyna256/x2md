@@ -164,6 +164,8 @@ A path or byte slice avoids copying the ZIP. `Source::Reader` buffers up to
 128 MiB of archive data for seeking. Each index XML part is limited to 4 MiB,
 each chapter to 8 MiB before parsing, and normalized XHTML to 32 MiB per
 chapter. Total chapter input and Markdown output are capped at 128 MiB each.
+The chapter input budget counts bytes read even when a chapter is skipped;
+repeated spine references count each time the chapter is read.
 ZIP path limits apply after decoding: 255 bytes per component and 65,535 bytes
 per resolved path. `OcrMode::Force` is rejected before reading input.
 

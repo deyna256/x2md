@@ -38,6 +38,24 @@ fn book(manifest: &str, spine: &str, chapters: &[(&str, &[u8])]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+fn repeated_chapter(chapter: &[u8], count: usize) -> Vec<u8> {
+    book(
+        &format!(
+            "{}{}",
+            FIRST,
+            SECOND.replace("application/xhtml+xml", "text/html"),
+        ),
+        &format!(
+            "{}<itemref idref=\"second\"/>",
+            r#"<itemref idref="first"/>"#.repeat(count),
+        ),
+        &[
+            ("Text/z first.xhtml", chapter),
+            ("Text/a-second.xhtml", b""),
+        ],
+    )
+}
+
 #[test]
 fn converts_chapters_in_spine_order_from_each_source() {
     let bytes = book(
@@ -157,6 +175,67 @@ fn yields_chapters_separately_and_warns_for_a_missing_chapter() {
     let document = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
     assert_eq!(document.markdown, "Start\n\nFinish\n");
     assert_eq!(document.report.warnings, skipped.warnings);
+}
+
+#[test]
+fn bounds_repeated_chapter_reads_even_when_utf8_is_invalid() {
+    let suffix = b"--></html>";
+    let mut chapter = Vec::with_capacity(8 << 20);
+    chapter.extend_from_slice(b"<html><!--");
+    chapter.resize((8 << 20) - suffix.len(), b' ');
+    chapter.extend_from_slice(suffix);
+    for last in [b'>', 0xff] {
+        *chapter.last_mut().unwrap() = last;
+        let bytes = repeated_chapter(&chapter, 17);
+        assert!(
+            matches!(
+                convert(bytes.as_slice(), Epub, Ocr::default()),
+                Err(ConversionError::InvalidDocument(reason)) if reason.contains("spine") && reason.contains("128 MiB"),
+            ),
+            "last byte: {last}"
+        );
+    }
+}
+
+#[test]
+fn keeps_skipped_chapter_warnings_at_the_input_limit() {
+    let bytes = repeated_chapter(&vec![0xff; 8 << 20], 16);
+    let document = convert(bytes.as_slice(), Epub, Ocr::default()).unwrap();
+    assert!(document.markdown.is_empty());
+    assert_eq!(document.report.warnings.len(), 16);
+    assert!(
+        document
+            .report
+            .warnings
+            .iter()
+            .all(|warning| warning.code == "epub_skipped_chapter")
+    );
+}
+
+#[test]
+fn counts_chapter_bytes_when_checksum_validation_fails() {
+    let mut bytes = repeated_chapter(&vec![b' '; 8 << 20], 17);
+    let name = b"Text/z first.xhtml";
+    let header = bytes
+        .windows(46 + name.len())
+        .position(|window| window.starts_with(b"PK\x01\x02") && &window[46..] == name)
+        .unwrap();
+    // The central-directory CRC must fail after the chapter payload is read.
+    bytes[header + 16] ^= 1;
+    let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    let mut payload = Vec::new();
+    assert!(
+        archive
+            .by_name("Text/z first.xhtml")
+            .unwrap()
+            .read_to_end(&mut payload)
+            .is_err()
+    );
+    assert_eq!(payload.len(), 8 << 20);
+    assert!(matches!(
+        convert(bytes.as_slice(), Epub, Ocr::default()),
+        Err(ConversionError::InvalidDocument(reason)) if reason.contains("spine") && reason.contains("128 MiB"),
+    ));
 }
 
 #[test]
