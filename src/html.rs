@@ -18,6 +18,7 @@ use url::Url;
 
 pub(crate) const MAX_BYTES: usize = 8 << 20;
 pub(crate) const MAX_DEPTH: usize = 128;
+const MAX_TABLE_CELLS: usize = 1_000_000;
 const MAX_LINK_GROWTH: usize = 32 << 20;
 const LINK_BOUNDARY: char = '\0';
 
@@ -69,7 +70,7 @@ pub(crate) fn render_markup(text: &str) -> Result<MarkdownChunk, ConversionError
     let tree = default
         .html_to_tree(text)
         .map_err(|_| invalid("Could not parse HTML."))?;
-    check_depth(tree.root())?;
+    check_limits(tree.root())?;
     let base = document_base(&tree.root()).map(|url| {
         Arc::new(Base {
             url,
@@ -158,9 +159,18 @@ fn document_base(root: &Node<'_>) -> Option<Url> {
     matches!(base.scheme(), "http" | "https").then_some(base)
 }
 
-fn check_depth(mut node: Node<'_>) -> Result<(), ConversionError> {
+fn check_limits(mut node: Node<'_>) -> Result<(), ConversionError> {
     let mut depth = 0;
+    let mut table_cells: usize = 0;
     loop {
+        if node.tag_name() == Some("table") {
+            let (rows, columns) = table_dimensions(&node);
+            // htmd pads short rows and adds a delimiter row to each table.
+            table_cells = table_cells.saturating_add(columns.saturating_mul(rows + 1));
+            if table_cells > MAX_TABLE_CELLS {
+                return Err(invalid("HTML tables exceed 1,000,000 cells after padding."));
+            }
+        }
         if let Some(child) = node.first_child() {
             depth += 1;
             if depth > MAX_DEPTH {
@@ -181,6 +191,32 @@ fn check_depth(mut node: Node<'_>) -> Result<(), ConversionError> {
             depth -= 1;
         }
     }
+}
+
+fn table_dimensions(node: &Node<'_>) -> (usize, usize) {
+    let mut rows = 0;
+    let mut columns = 0;
+    let mut count_row = |row: Node<'_>| {
+        if row.tag_name() == Some("tr") {
+            rows += 1;
+            let cells = row
+                .children()
+                .iter()
+                .filter(|cell| matches!(cell.tag_name(), Some("td" | "th")))
+                .count();
+            columns = columns.max(cells);
+        }
+    };
+    for child in node.children().iter() {
+        if matches!(child.tag_name(), Some("thead" | "tbody" | "tfoot")) {
+            for row in child.children().iter() {
+                count_row(row);
+            }
+        } else {
+            count_row(child);
+        }
+    }
+    (rows, columns)
 }
 
 fn safe_link(
