@@ -1,22 +1,47 @@
 use super::book::Book;
-use crate::{ConversionError, error::temporary_error, ocr::checked};
+use crate::{
+    ConversionError, MarkdownChunk,
+    error::temporary_error,
+    ocr::{OcrImage, PreparedPage, checked},
+};
 use image::{ColorType, ImageDecoder, codecs::pnm::PnmDecoder};
 use std::{
     fs::File,
     io::{BufReader, Seek},
+    path::Path,
     process::Command,
 };
 
 const EDGE: u32 = 2200;
 
-pub(super) fn visible_image(
+pub(super) fn prepare_page(
     book: &mut Book,
     number: usize,
-) -> Result<(Option<File>, u32), ConversionError> {
+    chunk: MarkdownChunk,
+) -> Result<PreparedPage, ConversionError> {
     let (long_edge, source_dpi) = book.resolution(number - 1)?;
     let dpi = ((u64::from(source_dpi) * u64::from(EDGE) + u64::from(long_edge) / 2)
         / u64::from(long_edge.max(1)))
     .clamp(1, u64::from(u32::MAX)) as u32;
+    let input = book.render_input()?;
+    Ok(PreparedPage::render(
+        chunk,
+        "DjVu",
+        super::text::markdown,
+        move |_| {
+            let image = visible_image(input.path(), number)?;
+            Ok((
+                "djvulibre",
+                image.map(|file| OcrImage {
+                    file,
+                    dpi: Some(dpi),
+                }),
+            ))
+        },
+    ))
+}
+
+fn visible_image(path: &Path, number: usize) -> Result<Option<File>, ConversionError> {
     let mut image = tempfile::tempfile().map_err(|e| temporary_error("DjVu", e))?;
     checked(
         Command::new("ddjvu")
@@ -25,7 +50,7 @@ pub(super) fn visible_image(
                 &format!("-page={number}"),
                 &format!("-size={EDGE}x{EDGE}"),
             ])
-            .arg(book.render_path()?)
+            .arg(path)
             .stdout(image.try_clone().map_err(|e| temporary_error("DjVu", e))?),
         "DjVu",
         number,
@@ -35,7 +60,7 @@ pub(super) fn visible_image(
         ConversionError::BackendFailed(format!("Invalid ddjvu image on DjVu page {number}: {e}"))
     })?;
     image.rewind().map_err(|e| temporary_error("DjVu", e))?;
-    Ok(((!blank).then_some(image), dpi))
+    Ok((!blank).then_some(image))
 }
 
 fn is_blank(image: &mut File) -> Result<bool, Box<dyn std::error::Error>> {
