@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo systemctl start "user@$(id -u).service"
           XDG_RUNTIME_DIR="/run/user/$(id -u)" bash tests/convert-pdf.sh
-      - run: cargo test --locked --lib --test pdf renders_large_jpx -- --ignored
+      - run: cargo test --locked --lib --test pdf -- --ignored
         env:
           LD_LIBRARY_PATH: ${{ runner.temp }}/lib
       - run: rustup target add wasm32-unknown-unknown

@@ -85,11 +85,10 @@ fn chunks_with<'a>(
     let pages = (0..count).map(move |index| {
         #[cfg(not(target_arch = "wasm32"))]
         let single = if let Some(files) = &mut files {
-            let result = files.open(file.path(), index, count);
             if ocr.mode == OcrMode::Force {
-                result.ok()
+                files.optional(file.path(), index, count)
             } else {
-                Some(result?)
+                Some(files.open(file.path(), index, count)?)
             }
         } else {
             None

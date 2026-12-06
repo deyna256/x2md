@@ -293,3 +293,141 @@ fn with_attachment(source: &Path, directory: &Path) -> PathBuf {
     assert!(large.metadata().unwrap().len() >= ATTACHMENT_SIZE);
     large
 }
+
+#[cfg(unix)]
+#[test]
+fn split_failure_scenario() {
+    let Ok(scenario) = std::env::var("X2MD_PDF_SPLIT_TEST") else {
+        return;
+    };
+    let input = std::env::var_os("X2MD_PDF_INPUT").unwrap();
+    let ocr = Ocr {
+        mode: OcrMode::Force,
+        ..Ocr::default()
+    };
+    let pages = iter_markdown(Path::new(&input), FileFormat::Pdf, ocr)
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(pages.len(), 10);
+    for (index, page) in pages.iter().enumerate() {
+        assert_eq!(page.page.unwrap().get(), index + 1);
+        let metadata = match scenario.as_str() {
+            "fail" => false,
+            "first-fail" => index >= 8,
+            "partial" => index < 8,
+            "bad-page" => index != 0,
+            _ => panic!("unknown scenario"),
+        };
+        assert_eq!(
+            page.backends.contains(&"qpdf"),
+            metadata,
+            "page {}",
+            index + 1
+        );
+    }
+    let markdown: String = pages.into_iter().map(|page| page.markdown).collect();
+    assert_eq!(
+        markdown,
+        std::fs::read_to_string(std::env::var_os("X2MD_PDF_EXPECTED").unwrap()).unwrap()
+    );
+    assert_eq!(
+        std::fs::read_to_string(std::env::var_os("X2MD_PDF_CALLS").unwrap()).unwrap(),
+        "1-8\n9-10\n"
+    );
+    for mode in [OcrMode::Auto, OcrMode::Off] {
+        let error = convert(Path::new(&input), FileFormat::Pdf, Ocr { mode, ..ocr }).unwrap_err();
+        assert!(
+            if scenario == "bad-page" {
+                matches!(error, ConversionError::InvalidDocument(_))
+            } else {
+                matches!(error, ConversionError::BackendFailed(_))
+            },
+            "{mode:?}: {error}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "requires PDFium"]
+fn failed_optional_splits_are_not_retried_and_later_groups_remain_available() {
+    use std::{env, fs, os::unix::fs::PermissionsExt, process::Command};
+    let temp = tempfile::tempdir().unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdf/mixed.pdf");
+    let small = temp.path().join("ten.pdf");
+    assert!(
+        Command::new("qpdf")
+            .args(["--empty", "--pages"])
+            .arg(source)
+            .args(["4,2,2,2,2,2,2,2,2,4", "--"])
+            .arg(&small)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let input = with_attachment(&small, temp.path());
+    let control = convert(
+        &input,
+        FileFormat::Pdf,
+        Ocr {
+            mode: OcrMode::Force,
+            ..Ocr::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        control.report.backends.contains(&"qpdf"),
+        "PDFium must be available to exercise optional extraction"
+    );
+    assert_eq!(control.markdown.matches("Last native page").count(), 2);
+    let expected = temp.path().join("expected.md");
+    fs::write(&expected, control.markdown).unwrap();
+    let path = env::var_os("PATH").unwrap();
+    let qpdf = env::split_paths(&path)
+        .map(|p| p.join("qpdf"))
+        .find(|p| p.is_file())
+        .unwrap();
+    let bin = temp.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    let stub = bin.join("qpdf");
+    fs::write(
+        &stub,
+        r#"#!/bin/sh
+printf '%s\n' "$5" >> "$X2MD_PDF_CALLS"
+case "$X2MD_PDF_SPLIT_TEST:$5" in
+    fail:*|first-fail:1-8) exit 2 ;;
+    partial:9-10)
+        "$X2MD_REAL_QPDF" --empty --pages "$4" 9 -- page-1.pdf
+        exit 2 ;;
+esac
+"$X2MD_REAL_QPDF" "$@" || exit $?
+if [ "$X2MD_PDF_SPLIT_TEST:$5" = bad-page:1-8 ]; then
+    printf 'invalid PDF' > page-1.pdf
+fi
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&stub, fs::Permissions::from_mode(0o700)).unwrap();
+    let child_path = env::join_paths(std::iter::once(bin).chain(env::split_paths(&path))).unwrap();
+    for scenario in ["fail", "first-fail", "partial", "bad-page"] {
+        let calls = temp.path().join("calls");
+        fs::write(&calls, "").unwrap();
+        let output = Command::new(env::current_exe().unwrap())
+            .args(["--exact", "split_failure_scenario", "--nocapture"])
+            .env("PATH", &child_path)
+            .env("X2MD_REAL_QPDF", &qpdf)
+            .env("X2MD_PDF_SPLIT_TEST", scenario)
+            .env("X2MD_PDF_INPUT", &input)
+            .env("X2MD_PDF_EXPECTED", &expected)
+            .env("X2MD_PDF_CALLS", &calls)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{scenario}: {}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}

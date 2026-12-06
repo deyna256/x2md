@@ -216,7 +216,10 @@ on the system library search path. Poppler handles other pages and remains the
 fallback when the library is unavailable. On native targets, files up to 8 MiB
 can be opened directly by `pdf_oxide`. For larger files, x2md uses Poppler’s
 `pdfinfo` to count pages and qpdf to split up to eight pages at a time into separate
-temporary files. The Markdown extractor opens one of those pages at a time. A single page
+temporary files. In `Force`, a failed split is tried once per group; its pages
+are rendered from the original PDF, and later groups are still attempted.
+`Auto` and `Off` return the extraction error.
+The Markdown extractor opens one of those pages at a time. A single page
 and its referenced resources can still be large. Rendering uses the original
 document to preserve annotations and form values. Splitting a tagged PDF can
 lose roles and replacement text (`/ActualText`) stored in the document
