@@ -235,14 +235,7 @@ fn inline(
             let url = node
                 .attribute((R, "id"))
                 .and_then(|id| links.get(id).copied())
-                .filter(|url| {
-                    url.split_once(':').is_some_and(|(scheme, rest)| {
-                        ["http", "https", "mailto"]
-                            .iter()
-                            .any(|kind| scheme.eq_ignore_ascii_case(kind))
-                            && !rest.is_empty()
-                    }) && !url.chars().any(char::is_control)
-                });
+                .filter(|url| crate::markdown::safe_external_link(url));
             if url.is_some() {
                 out.push('[');
             }

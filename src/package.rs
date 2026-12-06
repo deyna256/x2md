@@ -55,6 +55,26 @@ pub(crate) fn text_counted(
     limit: u64,
     bytes_read: &mut usize,
 ) -> Result<Option<String>, ConversionError> {
+    bytes_counted(zip, format, name, limit, bytes_read)?
+        .map(|bytes| {
+            String::from_utf8(bytes).map_err(|e| {
+                zip_error(
+                    format,
+                    name,
+                    std::io::Error::new(ErrorKind::InvalidData, e).into(),
+                )
+            })
+        })
+        .transpose()
+}
+
+pub(crate) fn bytes_counted(
+    zip: &mut ZipArchive<impl Read + Seek>,
+    format: &str,
+    name: &str,
+    limit: u64,
+    bytes_read: &mut usize,
+) -> Result<Option<Vec<u8>>, ConversionError> {
     let entry = match zip.by_name(name) {
         Ok(entry) => entry,
         Err(ZipError::FileNotFound) => return Ok(None),
@@ -79,13 +99,7 @@ pub(crate) fn text_counted(
     if bytes.len() as u64 > limit {
         return Err(too_large());
     }
-    String::from_utf8(bytes).map(Some).map_err(|e| {
-        zip_error(
-            format,
-            name,
-            std::io::Error::new(ErrorKind::InvalidData, e).into(),
-        )
-    })
+    Ok(Some(bytes))
 }
 
 pub(crate) fn parse<'a>(

@@ -1,3 +1,12 @@
+pub(crate) fn safe_external_link(url: &str) -> bool {
+    url.split_once(':').is_some_and(|(scheme, rest)| {
+        ["http", "https", "mailto"]
+            .iter()
+            .any(|kind| scheme.eq_ignore_ascii_case(kind))
+            && !rest.is_empty()
+    }) && !url.chars().any(char::is_control)
+}
+
 pub(crate) fn push_text(out: &mut String, text: &str) {
     for c in text.chars() {
         match c {
