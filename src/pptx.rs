@@ -333,8 +333,15 @@ fn render_body(
         if bullet && !cell {
             push_slide_text(&mut output, &"  ".repeat(level))?;
             if let Some(numbering) = numbering {
-                push_slide_text(&mut output, numbering.attribute("startAt").unwrap_or("1"))?;
-                push_slide_text(&mut output, ". ")?;
+                let start = numbering
+                    .attribute("startAt")
+                    .unwrap_or("1")
+                    .trim_ascii()
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|value| (1..=999_999_999).contains(value))
+                    .ok_or_else(|| invalid("Invalid PPTX list start value."))?;
+                push_slide_text(&mut output, &format!("{start}. "))?;
             } else {
                 push_slide_text(&mut output, "- ")?;
             }

@@ -553,3 +553,25 @@ fn rejects_repeated_long_links_without_aborting_under_a_memory_limit() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn validates_list_start_numbers_before_emitting_markdown() {
+    for (start, expected) in [
+        ("7", Some("7. Item")),
+        ("&lt;img src=x onerror=alert(1)&gt;", None),
+        ("0", None),
+        ("-1", None),
+        ("1000000000", None),
+    ] {
+        let shape = format!(
+            r#"<p:sp><p:txBody><a:p><a:pPr><a:buAutoNum type="arabicPeriod" startAt="{start}"/></a:pPr><a:r><a:t>Item</a:t></a:r></a:p></p:txBody></p:sp>"#
+        );
+        let input = deck(&slide(&shape), &[]);
+        match expected {
+            Some(expected) => assert_eq!(convert(input.path()).unwrap().trim(), expected),
+            None => assert!(
+                matches!(convert(input.path()), Err(ConversionError::InvalidDocument(reason)) if reason.contains("list start"))
+            ),
+        }
+    }
+}
