@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="112" height="112" role="img" aria-labelledby="title desc"><title id="title">x2md</title><desc id="desc">A folded document carrying the Markdown M and down arrow.</desc><rect width="112" height="112" rx="25" fill="#172B50"/>
+<path d="M29 22h35l20 20v47H29Z" fill="#F1F6FF"/>
+<path d="M64 22v20h20" fill="#AFC8FF"/>
+<path d="M38 74V54l11 12 11-12v20" fill="none" stroke="#172B50" stroke-width="6" stroke-linejoin="round"/>
+<path d="M73 55v20m-7-7 7 7 7-7" fill="none" stroke="#2458EB" stroke-width="5" stroke-linecap="square" stroke-linejoin="round"/></svg>

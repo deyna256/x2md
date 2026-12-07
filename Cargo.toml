@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 description = "Convert documents and ebooks to Markdown"
 repository = "https://github.com/deyna256/x2md"
-include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/README.md", "/LICENSE"]
+include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/docs/*.md", "/assets/*.svg", "/README.md", "/CONTRIBUTING.md", "/LICENSE"]
 
 [dependencies]
 csv = "1.4"
