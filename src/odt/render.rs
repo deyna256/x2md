@@ -561,16 +561,12 @@ fn repeat_range(out: &mut String, range: Range<usize>, count: usize) -> Result<(
     Ok(())
 }
 
-fn push_limited(out: &mut String, mut text: &str, push: fn(&mut String, &str)) -> Result<()> {
-    // Check long runs during escaping, which can multiply the input size.
-    while text.len() > 4096 {
-        let (chunk, rest) = text.split_at(text.floor_char_boundary(4096));
-        push(out, chunk);
-        room(out, 0)?;
-        text = rest;
+fn push_limited(out: &mut String, text: &str, push: fn(&mut String, &str)) -> Result<()> {
+    if crate::markdown::push_limited(out, text, MAX_MARKDOWN, push) {
+        Ok(())
+    } else {
+        Err(output_limit())
     }
-    push(out, text);
-    room(out, 0)
 }
 
 fn room(out: &str, bytes: usize) -> Result<()> {

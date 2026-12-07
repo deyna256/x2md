@@ -244,7 +244,7 @@ fn inline(
             }
             if let Some(url) = url {
                 out.push_str("](");
-                push_destination(out, url);
+                push_limited(out, url, push_destination)?;
                 out.push(')');
                 check_size(out)?;
             } else {
@@ -321,7 +321,7 @@ fn run(
         .filter(|n| n.tag_name().namespace() == Some(W))
     {
         match node.tag_name().name() {
-            "t" => push_text(out, node.text().unwrap_or_default()),
+            "t" => push_limited(out, node.text().unwrap_or_default(), push_text)?,
             "drawing" | "pict" | "object" => {
                 let Some(export) = images.as_deref_mut() else {
                     continue;
@@ -369,9 +369,9 @@ fn drawing(
         };
         if let Some(path) = path {
             out.push_str("![");
-            push_description(out, alt);
+            push_description(out, alt)?;
             out.push_str("](");
-            push_destination(out, &path);
+            push_limited(out, &path, push_destination)?;
             out.push(')');
             check_size(out)?;
             saved = true;
@@ -390,19 +390,20 @@ fn drawing(
         if alt.trim().is_empty() {
             out.push_str(r"\[Image unavailable\]");
         } else {
-            push_description(out, alt);
+            push_description(out, alt)?;
         }
     }
     Ok(())
 }
 
-fn push_description(out: &mut String, text: &str) {
+fn push_description(out: &mut String, text: &str) -> Result<(), ConversionError> {
     for (index, word) in text.split_whitespace().enumerate() {
         if index > 0 {
             out.push(' ');
         }
-        push_text(out, word);
+        push_limited(out, word, push_text)?;
     }
+    Ok(())
 }
 
 fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
@@ -453,6 +454,18 @@ fn elements<'a, 'i>(
     doc.into_iter()
         .flat_map(|doc| doc.root_element().children())
         .filter(move |n| n.has_tag_name((ns, name)))
+}
+
+fn push_limited(
+    out: &mut String,
+    text: &str,
+    push: fn(&mut String, &str),
+) -> Result<(), ConversionError> {
+    if crate::markdown::push_limited(out, text, MAX_MARKDOWN_BYTES, push) {
+        Ok(())
+    } else {
+        Err(invalid("DOCX Markdown exceeds 64 MiB."))
+    }
 }
 
 fn check_size(markdown: &str) -> Result<(), ConversionError> {

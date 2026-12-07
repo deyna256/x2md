@@ -25,6 +25,35 @@ pub(crate) fn push_text(out: &mut String, text: &str) {
     }
 }
 
+// Text and destination escaping expand each input byte by at most five bytes.
+pub(crate) fn push_limited(
+    out: &mut String,
+    mut text: &str,
+    limit: usize,
+    push: fn(&mut String, &str),
+) -> bool {
+    if out.len() > limit {
+        return false;
+    }
+    if text.len() <= (limit - out.len()) / 5 {
+        push(out, text);
+        return true;
+    }
+    let mut escaped = String::new();
+    while !text.is_empty() {
+        let end = text.floor_char_boundary(text.len().min(4096));
+        let (part, rest) = text.split_at(end);
+        escaped.clear();
+        push(&mut escaped, part);
+        if escaped.len() > limit - out.len() {
+            return false;
+        }
+        out.push_str(&escaped);
+        text = rest;
+    }
+    true
+}
+
 pub(crate) fn push_inline_math(out: &mut String, latex: &str, cell: bool, display: bool) {
     if out.ends_with('$') {
         out.push(' ');
@@ -77,5 +106,30 @@ pub(crate) fn escape_paragraph_start(text: &mut String, offset: usize) {
     }
     if spaces >= 4 {
         text.replace_range(offset..offset + 1, "&#32;");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bounds_escaping_without_rejecting_an_exact_fit_or_splitting_unicode() {
+        let text = format!("{}é\\", "a".repeat(4095));
+        let mut expected = String::new();
+        push_text(&mut expected, &text);
+        let mut actual = String::new();
+        assert!(push_limited(&mut actual, &text, expected.len(), push_text));
+        assert_eq!(actual, expected);
+        let mut limited = String::new();
+        assert!(!push_limited(
+            &mut limited,
+            &text,
+            expected.len() - 1,
+            push_text
+        ));
+        assert!(limited.len() < expected.len());
+        let mut destination = String::new();
+        assert!(!push_limited(&mut destination, "&&", 9, push_destination));
+        assert!(destination.len() <= 9);
     }
 }

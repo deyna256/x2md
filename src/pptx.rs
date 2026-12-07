@@ -255,17 +255,18 @@ fn plain_text(node: Node<'_, '_>) -> String {
 fn render_paragraph(
     paragraph: Node<'_, '_>,
     relationships: &HashMap<String, Relationship>,
-) -> String {
+) -> Result<String> {
     let mut output = String::new();
     for run in paragraph.children().filter(Node::is_element) {
         if is_element(run, "a:br") {
-            output.push_str("<br>");
+            push_slide_text(&mut output, "<br>")?;
             continue;
         }
         if !(is_element(run, "a:r") || is_element(run, "a:fld")) {
             continue;
         }
-        let mut value = escape_text(&plain_text(run));
+        let mut value = String::new();
+        push_escaped(&mut value, &plain_text(run), md::push_text)?;
         let properties = child(run, "a:rPr");
         if let Some(rel) = properties
             .and_then(|properties| descendant(properties, "a:hlinkClick"))
@@ -278,26 +279,26 @@ fn render_paragraph(
             })
         {
             let mut destination = String::new();
-            md::push_destination(&mut destination, &rel.target);
+            push_escaped(&mut destination, &rel.target, md::push_destination)?;
             value = format!("[{value}]({destination})");
         }
-        output.push_str(&value)
+        push_slide_text(&mut output, &value)?;
     }
-    output
+    Ok(output)
 }
 fn render_body(
     body: Node<'_, '_>,
     relationships: &HashMap<String, Relationship>,
     fallback_bullet: bool,
     cell: bool,
-) -> String {
+) -> Result<String> {
     let mut output = String::new();
     let mut was_list = false;
     for paragraph in body
         .children()
         .filter(|paragraph| is_element(*paragraph, "a:p"))
     {
-        let value = render_paragraph(paragraph, relationships);
+        let value = render_paragraph(paragraph, relationships)?;
         if value.is_empty() {
             continue;
         }
@@ -318,31 +319,34 @@ fn render_body(
                     .and_then(|properties| child(properties, "a:buChar"))
                     .is_some());
         if !output.is_empty() {
-            output.push_str(if cell {
-                "<br>"
-            } else if bullet && was_list {
-                "\n"
-            } else {
-                "\n\n"
-            })
+            push_slide_text(
+                &mut output,
+                if cell {
+                    "<br>"
+                } else if bullet && was_list {
+                    "\n"
+                } else {
+                    "\n\n"
+                },
+            )?;
         }
         if bullet && !cell {
-            output.push_str(&"  ".repeat(level));
+            push_slide_text(&mut output, &"  ".repeat(level))?;
             if let Some(numbering) = numbering {
-                output.push_str(numbering.attribute("startAt").unwrap_or("1"));
-                output.push_str(". ")
+                push_slide_text(&mut output, numbering.attribute("startAt").unwrap_or("1"))?;
+                push_slide_text(&mut output, ". ")?;
             } else {
-                output.push_str("- ")
+                push_slide_text(&mut output, "- ")?;
             }
         }
         let offset = output.len();
-        output.push_str(&value);
+        push_slide_text(&mut output, &value)?;
         if !bullet && !cell {
             md::escape_paragraph_start(&mut output, offset);
         }
         was_list = bullet;
     }
-    output
+    Ok(output)
 }
 fn check_table_size(rows: usize, columns: usize) -> Result<()> {
     if rows.saturating_mul(columns) > MAX_TABLE_CELLS {
@@ -591,10 +595,21 @@ fn render_notes(package: &mut Package<impl Read + Seek>, part: &str) -> Result<S
         .filter(|node| is_element(*node, "p:sp") && placeholder_kind(*node) == Some("body"))
     {
         if let Some(text_body) = child(shape, "p:txBody") {
-            notes.push_str(&render_body(text_body, &relationships, false, false));
+            push_slide_text(
+                &mut notes,
+                &render_body(text_body, &relationships, false, false)?,
+            )?;
         }
     }
     Ok(notes)
+}
+
+fn push_escaped(output: &mut String, text: &str, push: fn(&mut String, &str)) -> Result<()> {
+    if md::push_limited(output, text, MAX_SLIDE_MARKDOWN_BYTES, push) {
+        Ok(())
+    } else {
+        Err(invalid("Slide Markdown limit exceeded"))
+    }
 }
 
 fn push_slide_text(output: &mut String, text: &str) -> Result<()> {
@@ -657,7 +672,7 @@ fn render_shape(
         if let Some(text_body) = child(shape, "p:txBody") {
             if ["title", "ctrTitle"].contains(&placeholder) {
                 push_slide_text(output, "## ")?;
-                push_slide_text(output, &escape_text(&plain_text(text_body)))?;
+                push_escaped(output, &plain_text(text_body), md::push_text)?;
             } else {
                 push_slide_text(
                     output,
@@ -666,7 +681,7 @@ fn render_shape(
                         relationships,
                         ["body", "obj"].contains(&placeholder),
                         false,
-                    ),
+                    )?,
                 )?
             }
             push_slide_text(output, "\n\n")?;
@@ -676,7 +691,7 @@ fn render_shape(
             .and_then(|shape| shape.attribute("descr"))
             .filter(|text| !text.trim().is_empty())
         {
-            push_slide_text(output, &escape_text(alt))?;
+            push_escaped(output, alt, md::push_text)?;
             push_slide_text(output, "\n\n")?;
         }
     } else if is_element(shape, "p:graphicFrame") {
@@ -690,11 +705,12 @@ fn render_shape(
                         .map(|cell| {
                             child(cell, "a:txBody")
                                 .map(|text_body| render_body(text_body, relationships, false, true))
-                                .unwrap_or_default()
+                                .transpose()
+                                .map(Option::unwrap_or_default)
                         })
-                        .collect()
+                        .collect::<Result<Vec<_>>>()
                 })
-                .collect::<Vec<_>>();
+                .collect::<Result<Vec<_>>>()?;
             let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
             let row_count = rows.len();
             push_slide_text(output, &render_table(rows.into_iter(), row_count, columns)?)?;

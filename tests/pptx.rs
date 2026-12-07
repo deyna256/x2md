@@ -311,7 +311,10 @@ fn bounds_the_bytes_created_by_table_escaping() {
     let error = convert(input.path())
         .map(|_| ())
         .expect_err("one cell must not bypass the output byte budget");
-    assert!(error.to_string().contains("Table byte limit"));
+    assert!(
+        error.to_string().contains("Table byte limit")
+            || error.to_string().contains("Markdown limit")
+    );
 }
 
 #[test]
@@ -503,4 +506,50 @@ fn keeps_link_text_but_omits_unsafe_destinations() {
         let markdown = convert(input.path()).unwrap();
         assert_eq!(markdown.trim(), "Click");
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn rejects_repeated_long_links_without_aborting_under_a_memory_limit() {
+    const CHILD: &str = "X2MD_PPTX_LINK_MEMORY_TEST";
+    if std::env::var_os(CHILD).is_some() {
+        let runs =
+            r#"<a:r><a:rPr><a:hlinkClick r:id="link"/></a:rPr><a:t>x</a:t></a:r>"#.repeat(4000);
+        let target = format!("https://example.com/{}", "p".repeat(64 << 10));
+        let shapes = format!("<p:sp><p:txBody><a:p>{runs}</a:p></p:txBody></p:sp>");
+        let rels = format!(
+            r#"<Relationships xmlns="{REL}"><Relationship Id="link" Type="{R}/hyperlink" Target="{target}" TargetMode="External"/></Relationships>"#
+        );
+        let input = deck(
+            &slide(&shapes),
+            &[("ppt/slides/_rels/slide1.xml.rels", rels)],
+        );
+        assert!(
+            matches!(convert(input.path()), Err(ConversionError::InvalidDocument(reason)) if reason.contains("Markdown limit"))
+        );
+        return;
+    }
+    let output = std::process::Command::new("sh")
+        .args([
+            "-c",
+            "set -e\nulimit -c 0\nulimit -v 524288\nexec \"$@\"",
+            "pptx-memory-test",
+        ])
+        .arg(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "rejects_repeated_long_links_without_aborting_under_a_memory_limit",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "PPTX subprocess failed ({}): {} {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
