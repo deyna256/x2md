@@ -1,5 +1,5 @@
-//! Native Markdown conversion. The caller supplies the input format and owns the output.
-//! DjVu conversion uses embedded text and local OCR one page at a time.
+//! Convert documents and ebooks to Markdown.
+//! The caller selects the format and owns the output.
 
 //! ```no_run
 //! use std::{io::Write, path::Path};
@@ -79,7 +79,7 @@ impl OcrMode {
     }
 }
 
-/// An empty language list selects the handler's default OCR language.
+/// An empty language list selects the format's default OCR language.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ocr<'a> {
     pub mode: OcrMode,
@@ -131,7 +131,7 @@ pub struct ConversionWarning {
     pub page: Option<NonZeroUsize>,
 }
 
-/// Append `markdown` verbatim, including separators. Empty chunks may carry warnings.
+/// Append `markdown` unchanged, including separators. Empty chunks may carry warnings.
 #[derive(Debug, Default)]
 pub struct MarkdownChunk {
     pub markdown: String,

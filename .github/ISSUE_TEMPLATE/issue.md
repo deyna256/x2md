@@ -7,7 +7,7 @@ about: A bug, a feature, maintenance, documentation or a question
 
 <!-- What happens today, and what is missing or wrong?
      For a bug, give steps to reproduce it, the expected and actual results, the x2md version
-     and the toolchain version (for example, rustc -V). For conversion bugs, include the
+     and Rust version (rustc -V). For conversion bugs, include the
      input format and a small shareable sample. -->
 
 ## Why it matters

@@ -83,7 +83,7 @@ Paths, byte slices and readers all use the same API. [Input and output options �
 | **EPUB** | Book content in reading order | Chapter |
 | **HTML** | Headings, lists, links, code and tables | Document |
 | **CSV / TSV** | Markdown tables | Header, then row |
-| **Markdown / TXT** | UTF-8 content, unchanged | Bounded text chunk |
+| **Markdown / TXT** | UTF-8 content, unchanged | Text chunk |
 
 Complex layouts are simplified, and support varies by format. OCR returns text.
 [See supported content, limits and setup →](docs/guide.md)
@@ -110,9 +110,9 @@ fn main() -> Result<(), x2md::ConversionError> {
 
 Use **`convert`** for a complete Markdown string, **`convert_to`** to write to a destination,
 or **`iter_markdown`** to handle chunks yourself. Chunk sizes and memory use depend on
-the format; errors can leave partial output. [API contracts →](docs/guide.md#api)
+the format; errors can leave partial output. [API details →](docs/guide.md#api)
 
-For Linux services, a [bounded PDF worker](docs/guide.md#bounded-linux-worker) demonstrates
+For Linux services, a [PDF worker](docs/guide.md#bounded-linux-worker) demonstrates
 memory limits, timeouts and atomic output.
 
 ---

@@ -4,7 +4,7 @@
 
 ## Changes
 
-<!-- Describe the resulting behaviour and relevant decisions. -->
+<!-- What does this change? Explain decisions that affect users or reviewers. -->
 
 ## Validation
 

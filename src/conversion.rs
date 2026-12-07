@@ -17,7 +17,7 @@ pub(crate) fn warn(warnings: &mut Vec<ConversionWarning>, code: &'static str, me
     }
 }
 
-/// Read appendable chunks in order. Each handler chooses its chunk size.
+/// Read Markdown chunks in order. Chunk size depends on the format.
 pub fn iter_markdown<'a>(
     source: impl Into<Source<'a>>,
     format: FileFormat,
@@ -64,7 +64,7 @@ fn collect_document(
 
 /// Write each chunk as it arrives. An error can leave partial output.
 /// The caller owns the writer and flushes it when required.
-/// The returned report retains all warnings. Use [`iter_markdown`] to handle them per chunk.
+/// The report keeps all warnings. Use [`iter_markdown`] to handle them per chunk.
 pub fn convert_to<'a>(
     source: impl Into<Source<'a>>,
     format: FileFormat,
