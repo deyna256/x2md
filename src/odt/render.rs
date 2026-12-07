@@ -8,9 +8,9 @@ use crate::package::{
 };
 use crate::{ConversionError, ConversionWarning, MarkdownChunk};
 use roxmltree::Node;
-use std::borrow::Cow;
 use std::io::{Read, Seek};
 use std::ops::Range;
+use std::{borrow::Cow, collections::HashMap};
 use zip::ZipArchive;
 
 const DRAW: &str = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
@@ -19,6 +19,7 @@ const XLINK: &str = "http://www.w3.org/1999/xlink";
 const MATH: &str = mt_mathml::NAMESPACE;
 const MAX_MARKDOWN: usize = 64 << 20;
 const MAX_FORMULA: usize = 1 << 20;
+const MAX_FORMULA_XML: usize = 128 << 20;
 
 type Result<T> = std::result::Result<T, ConversionError>;
 
@@ -33,6 +34,8 @@ pub(super) fn render<'a>(
         styles,
         pngs: save.map(Pngs::new),
         warnings: Vec::new(),
+        formulas: HashMap::new(),
+        formula_bytes: 0,
     };
     let mut markdown = String::new();
     renderer.blocks(body, &mut markdown, &mut Flow::default())?;
@@ -48,6 +51,8 @@ struct Renderer<'a, 's, 'callback, R> {
     styles: Styles<'a>,
     pngs: Option<Pngs<'s, 'callback>>,
     warnings: Vec<ConversionWarning>,
+    formulas: HashMap<String, Option<String>>,
+    formula_bytes: usize,
 }
 
 impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
@@ -326,11 +331,25 @@ impl<'a, R: Read + Seek> Renderer<'a, '_, '_, R> {
                 latex(math)
             } else if let Some(path) = object.attribute((XLINK, "href")).and_then(local_part) {
                 let part = format!("{path}/content.xml");
-                match package::text(&mut self.zip, "ODT", &part, MAX_FORMULA as u64) {
-                    Ok(xml) => xml.as_deref().and_then(packaged_latex),
-                    Err(error @ ConversionError::Read(_)) => return Err(error),
-                    Err(_) => None,
+                if !self.formulas.contains_key(&part) {
+                    let xml = package::text_counted(
+                        &mut self.zip,
+                        "ODT",
+                        &part,
+                        MAX_FORMULA as u64,
+                        &mut self.formula_bytes,
+                    );
+                    if self.formula_bytes > MAX_FORMULA_XML {
+                        return Err(invalid("ODT formula XML exceeds 128 MiB."));
+                    }
+                    let formula = match xml {
+                        Ok(xml) => xml.as_deref().and_then(packaged_latex),
+                        Err(error @ ConversionError::Read(_)) => return Err(error),
+                        Err(_) => None,
+                    };
+                    self.formulas.insert(part.clone(), formula);
                 }
+                self.formulas.get(&part).cloned().flatten()
             } else {
                 None
             };
@@ -634,4 +653,70 @@ fn latex(math: Node<'_, '_>) -> Option<String> {
     let formula = mt_mathml::parse(&fragment).ok()?;
     let rendered = mt_tex::to_latex_standard(&formula);
     (!rendered.trim().is_empty()).then_some(rendered)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        cell::Cell,
+        io::{Cursor, SeekFrom, Write},
+    };
+    #[test]
+    fn reuses_a_packaged_formula_when_it_is_referenced_many_times() {
+        struct Counted<'a> {
+            input: Cursor<Vec<u8>>,
+            bytes: &'a Cell<usize>,
+        }
+        impl Read for Counted<'_> {
+            fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                let n = self.input.read(out)?;
+                self.bytes.set(self.bytes.get() + n);
+                Ok(n)
+            }
+        }
+        impl Seek for Counted<'_> {
+            fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+                self.input.seek(pos)
+            }
+        }
+        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        archive
+            .start_file(
+                "Object1/content.xml",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+        archive
+            .write_all(b"<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi></math>")
+            .unwrap();
+        let bytes = archive.finish().unwrap().into_inner();
+        let run = |count| {
+            let xml = format!(
+                r#"<office:document-content xmlns:office="{}" xmlns:text="{TEXT}" xmlns:draw="{DRAW}" xmlns:xlink="{XLINK}"><office:body><office:text><text:p>{}</text:p></office:text></office:body></office:document-content>"#,
+                super::super::OFFICE,
+                r#"<draw:frame><draw:object xlink:href="./Object1"/></draw:frame>"#.repeat(count)
+            );
+            let doc = package::parse("ODT", "content.xml", &xml).unwrap();
+            let root = doc.root_element();
+            let body = root
+                .descendants()
+                .find(|n| n.has_tag_name((super::super::OFFICE, "text")))
+                .unwrap();
+            let read = Cell::new(0);
+            let zip = ZipArchive::new(Counted {
+                input: Cursor::new(bytes.clone()),
+                bytes: &read,
+            })
+            .unwrap();
+            let chunk = render(zip, body, Styles::new(root, None), None).unwrap();
+            assert_eq!(chunk.markdown.matches("$x$").count(), count);
+            read.get()
+        };
+        let once = run(1);
+        assert!(
+            run(100) <= once * 2,
+            "repeated references must not reread the same ZIP member"
+        );
+    }
 }

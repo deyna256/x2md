@@ -134,7 +134,8 @@ ODT returns one chunk. A path or byte slice avoids copying the ZIP archive;
 `Source::Reader` buffers up to 128 MiB for seeking. The handler checks the
 package media type and text body and rejects spreadsheets and presentations.
 Limits are 32 MiB for `content.xml`, 4 MiB per supporting XML part, 1 MiB per
-formula, one million nodes per ODT XML part, 128 levels in the body, and 64 MiB
+formula, 128 MiB cumulatively for embedded formula XML, one million nodes per
+ODT XML part, 128 levels in the body, and 64 MiB
 of Markdown. A valid empty document succeeds. `OcrMode::Force` is rejected
 before reading the input.
 

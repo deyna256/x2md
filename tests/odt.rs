@@ -359,3 +359,25 @@ fn rejects_forced_ocr_before_opening_the_source_and_keeps_read_errors() {
         matches!(convert(&missing, Odt, Ocr::default()), Err(ConversionError::Read(e)) if e.kind() == io::ErrorKind::NotFound)
     );
 }
+
+#[test]
+fn bounds_the_total_xml_read_from_distinct_packaged_formulas() {
+    let formula = format!(
+        "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><mi>x</mi><annotation>{}</annotation></semantics></math>",
+        "P".repeat(512 << 10)
+    );
+    let names: Vec<_> = (0..260).map(|i| format!("Object{i}/content.xml")).collect();
+    let parts: Vec<_> = names
+        .iter()
+        .map(|name| (name.as_str(), formula.as_bytes()))
+        .collect();
+    let body = format!(
+        "<text:p>{}</text:p>",
+        (0..260)
+            .map(|i| format!(r#"<draw:frame><draw:object xlink:href="./Object{i}"/></draw:frame>"#))
+            .collect::<String>()
+    );
+    let input = odt(&body, "", &parts);
+    assert!(matches!(convert(input.as_slice(), Odt, Ocr::default()),
+        Err(ConversionError::InvalidDocument(reason)) if reason.contains("formula XML exceeds 128 MiB")));
+}
