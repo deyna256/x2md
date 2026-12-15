@@ -7,7 +7,7 @@ name = "x2md"
 dynamic = ["version"]
 description = "Convert documents and ebooks to Markdown using the x2md Rust library"
 readme = "README.md"
-license = "MIT OR Apache-2.0"
+# Wheels bundle dependency code absent from the sdist; their license expressions differ.
 license-files = ["licenses/*.txt"]
 requires-python = ">=3.10"
 
