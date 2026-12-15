@@ -13,6 +13,9 @@ permissions:
   contents: read
 
 jobs:
+  python:
+    uses: ./.github/workflows/python.yml
+
   check:
     runs-on: ubuntu-latest
     env:
