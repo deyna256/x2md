@@ -1,0 +1,19 @@
+[package]
+name = "x2md-python"
+version.workspace = true
+edition.workspace = true
+description = "Python bindings for the x2md document converter"
+repository.workspace = true
+license.workspace = true
+publish = false
+include = ["/src/**", "/python/**", "/tests/**", "/README.md", "/Justfile", "/pyproject.toml", "/release.py", "/release_tests.py", "/licenses/**"]
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+x2md-core = { package = "x2md", path = "../.." }
+ouroboros = "0.18"
+scoped-tls-hkt = "0.1.5"

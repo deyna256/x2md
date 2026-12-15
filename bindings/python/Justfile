@@ -1,0 +1,34 @@
+set windows-shell := ["bash", "-uc"]
+
+default:
+    @just --list
+
+format:
+    cargo fmt
+    uv run --locked --only-dev ruff check --fix python tests release.py release_tests.py
+    uv run --locked --only-dev ruff format python tests release.py release_tests.py
+
+lint:
+    cargo fmt --check
+    cargo clippy --locked --all-targets -- -D warnings
+    uv run --locked --only-dev ruff format --check python tests release.py release_tests.py
+    uv run --locked --only-dev ruff check python tests release.py release_tests.py
+    uv run --locked --only-dev ty check python tests
+    uv run --locked --only-dev ty check --python-version 3.13 release.py release_tests.py
+
+test:
+    uv run --locked --no-editable python -I -m unittest discover -s tests -v
+
+test-release:
+    uv run --locked --only-dev python -m unittest -v release_tests
+
+[positional-arguments]
+prepare-release version:
+    uv run --locked --only-group release python release.py dist "$1"
+
+[positional-arguments]
+test-wheel wheel python:
+    uv run --no-project --isolated --python "$2" --with "$1" python -I -m unittest discover -s tests -v
+
+package:
+    uv run --locked --only-dev maturin sdist --out dist
