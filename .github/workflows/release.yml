@@ -22,7 +22,12 @@ defaults:
 jobs:
   ci:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/ci.yml
+    with:
+      full: true
 
   version:
     needs: ci

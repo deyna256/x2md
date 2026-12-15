@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -13,10 +17,63 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      rust: ${{ inputs.full || steps.filter.outputs.rust == 'true' }}
+      python: ${{ inputs.full || steps.filter.outputs.python == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !inputs.full && github.event_name != 'pull_request' }}
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: ${{ !inputs.full }}
+        id: filter
+        with:
+          base: ${{ github.ref }}
+          predicate-quantifier: some-with-excludes
+          filters: |
+            rust:
+              - 'src/**'
+              - 'tests/**'
+              - 'e2e/**'
+              - 'examples/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'Justfile'
+              - '.cargo/**'
+              - 'rust-toolchain*'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/release.yml'
+              - '!e2e/README.md'
+              - '!tests/fixtures/**/README.md'
+            python:
+              - 'src/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - 'rust-toolchain*'
+              - 'bindings/python/**'
+              - 'tests/fixtures/**'
+              - 'e2e/fixtures/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/python.yml'
+              - '.github/workflows/release.yml'
+              - '!bindings/python/**/*.md'
+              - '!tests/fixtures/**/README.md'
+
   python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     uses: ./.github/workflows/python.yml
 
   check:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     env:
       RUSTUP_TOOLCHAIN: stable

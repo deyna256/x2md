@@ -50,6 +50,9 @@ Keep commits focused, inspect the staged diff and omit the commit body.
 Install stable Rust, rustfmt, Clippy and `just`. Run `just ci` before submitting
 code changes. [CI](.github/workflows/ci.yml) runs lint and tests on pull requests
 and also builds the release crate on `main`.
+Checks are selected by changed paths: core changes check Rust and Python,
+Python adapter changes check Python, and documentation-only changes skip builds.
+Releases always run all checks.
 
 | Command | Purpose |
 | --- | --- |
