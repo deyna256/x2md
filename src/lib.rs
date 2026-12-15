@@ -55,6 +55,25 @@ pub enum FileFormat {
     Pptx,
 }
 
+impl FileFormat {
+    /// All supported input formats.
+    ///
+    /// The slice can grow as formats are added. Its order is unspecified.
+    pub const ALL: &'static [Self] = &[
+        Self::Markdown,
+        Self::Txt,
+        Self::Docx,
+        Self::Epub,
+        Self::Pdf,
+        Self::Djvu,
+        Self::Csv,
+        Self::Tsv,
+        Self::Html,
+        Self::Odt,
+        Self::Pptx,
+    ];
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum Language {
