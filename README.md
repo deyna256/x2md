@@ -9,7 +9,11 @@
 
 <p align="center">
   <a href="https://crates.io/crates/x2md"><img src="https://img.shields.io/crates/v/x2md?style=flat-square&color=2458eb" alt="crates.io"></a>
+  <a href="https://pypi.org/project/x2md/"><img src="https://img.shields.io/pypi/v/x2md?style=flat-square&color=2458eb" alt="PyPI"></a>
+  <a href="https://pypi.org/project/x2md/"><img src="https://img.shields.io/badge/python-3.10%2B-2458eb?style=flat-square" alt="Python 3.10+"></a>
   <a href="https://docs.rs/x2md"><img src="https://img.shields.io/docsrs/x2md?style=flat-square&color=2458eb" alt="API documentation"></a>
+  <a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json&style=flat-square" alt="uv"></a>
+  <a href="https://docs.astral.sh/ruff/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json&style=flat-square" alt="Ruff"></a>
   <a href="https://github.com/deyna256/x2md/actions/workflows/ci.yml"><img src="https://github.com/deyna256/x2md/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-2458eb?style=flat-square" alt="MIT OR Apache-2.0 license"></a>
 </p>
@@ -24,6 +28,10 @@
 - **Process in pieces.** Read PDF and DjVu pages, PPTX slides or EPUB chapters as chunks.
 
 ## Try it
+
+Python users can install `x2md` from PyPI. See the [Python API and installation
+guide](https://github.com/deyna256/x2md/blob/main/bindings/python/README.md)
+for examples and building this checkout.
 
 Inside a Rust project:
 
