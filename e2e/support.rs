@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 use x2md::{FileFormat, Ocr, OcrMode, convert};
 
-pub fn assert_golden(input: impl AsRef<Path>, format: FileFormat) {
+pub(crate) fn assert_golden(input: impl AsRef<Path>, format: FileFormat) {
     let input = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("e2e/fixtures")
         .join(input);
@@ -21,11 +21,19 @@ pub fn assert_golden(input: impl AsRef<Path>, format: FileFormat) {
         },
     )
     .unwrap_or_else(|error| panic!("Could not convert {}: {error}", input.display()));
+    let actual = input.with_file_name("actual.md");
+    fs::write(&actual, &document.markdown).unwrap_or_else(|error| {
+        panic!(
+            "Could not write Markdown output {}: {error}",
+            actual.display()
+        )
+    });
     assert_eq!(
         document.markdown,
         expected,
-        "Markdown differs for {}",
-        input.display()
+        "Markdown differs for {}; actual output: {}",
+        input.display(),
+        actual.display()
     );
 }
 

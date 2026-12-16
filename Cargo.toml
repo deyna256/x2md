@@ -15,8 +15,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Convert documents and ebooks to Markdown"
+build = "e2e/build.rs"
 repository.workspace = true
-include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/e2e/**", "/docs/*.md", "/assets/*.svg", "/README.md", "/CONTRIBUTING.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/e2e/**", "!/e2e/**/actual.md", "/docs/*.md", "/assets/*.svg", "/README.md", "/CONTRIBUTING.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [[test]]
 name = "e2e"
