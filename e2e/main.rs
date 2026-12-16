@@ -2,6 +2,9 @@ mod csv;
 mod djvu;
 mod docx;
 mod epub;
+#[allow(dead_code)]
+#[path = "build.rs"]
+mod generator;
 mod html;
 mod markdown;
 mod odt;
