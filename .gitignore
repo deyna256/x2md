@@ -1,4 +1,5 @@
 /target/
+/e2e/fixtures/*/*/actual.md
 
 # Python development and native build outputs
 __pycache__/

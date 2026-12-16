@@ -5,39 +5,34 @@ Markdown result with reviewed references. Run all cases or filter by format:
 
 ```sh
 cargo test --locked --test e2e
-cargo test --locked --test e2e docx::
+cargo test --locked --test e2e txt::
+cargo test --locked --test e2e txt::english_notes -- --exact
 ```
 
 The target also runs with `cargo test --locked` and the existing `just ci`.
-The initial scaffold has helper checks only; format cases are added separately.
+CSV, HTML, Markdown, TSV and TXT fixtures are discovered at build time. Each
+case is a separate named test, so failures do not stop the remaining cases.
 
 ## Layout
 
 ```text
 e2e/
+  build.rs                      # discovers cases and generates named tests
   main.rs                       # one Cargo test target; registers format modules
-  support.rs                    # shared conversion and exact comparison
-  docx.rs                       # named DOCX tests
-  pdf.rs                        # named PDF tests; other formats follow this pattern
+  support.rs                    # conversion and exact comparison
+  txt.rs                        # includes the generated TXT tests
   fixtures/
-    docx/
-      report/
-        input.docx
-        expected.md
-        README.md
-      formulas/
-        input.docx
-        expected.md
-        README.md
-    pdf/
-      native-report/
-        input.pdf
+    txt/
+      english-notes/
+        input.txt
         expected.md
         README.md
 ```
 
 Each case has its own directory under `fixtures/<format>/<case>/`. Use lowercase
-descriptive names with hyphens. The format directories are `csv`, `djvu`, `docx`,
+ASCII letters, digits and hyphens, beginning with a letter; Rust keywords are
+not allowed. Hyphens become underscores in test names: `english-notes` becomes
+`txt::english_notes`. The format directories are `csv`, `djvu`, `docx`,
 `epub`, `html`, `markdown`, `odt`, `pdf`, `pptx`, `tsv` and `txt`.
 Remove a format's `.gitkeep` when adding its first case.
 
@@ -55,24 +50,16 @@ Remove a format's `.gitkeep` when adding its first case.
    the [conversion guide](../docs/guide.md). A converter's current output alone
    is not sufficient evidence that the reference is correct. Keep separate cases
    for constructs that are easier to inspect independently, such as formulas.
-4. Add a named test in `e2e/<format>.rs` using the shared helper. For example,
-   the DOCX module would contain:
+4. Run the format test and confirm a deliberate reference change makes it fail.
+   Restore the approved reference afterwards. Run `just ci` before submitting.
 
-   ```rust,ignore
-   use crate::support::assert_golden;
-   use x2md::FileFormat;
+For an enabled format, adding a case requires no Rust changes. To enable another
+format, register it in `e2e/build.rs` and include its generated tests from
+`e2e/<format>.rs`.
 
-   #[test]
-   fn report() {
-       assert_golden("docx/report/input.docx", FileFormat::Docx);
-   }
-   ```
-
-5. Run the case and confirm a deliberate reference change makes it fail. Restore
-   the approved reference afterwards. Run `just ci` before submitting.
-
-Missing inputs, missing references, conversion errors and differences fail the
-test. Each named case appears separately, for example `docx::report`. The helper
+Cargo reports one result per case, for example `txt::english_notes`. Tests may
+run in parallel and their display order can vary. A missing input or reference,
+conversion error or output difference fails that case and reports its path. The helper
 uses OCR Off, so PDF and DjVu cases should contain embedded text. This set does
 not evaluate OCR quality. Some native PDF extraction paths still require the
 tools documented in the conversion guide.
@@ -84,6 +71,9 @@ Blank lines, trailing spaces and final newlines are part of the reference. Git
 attributes preserve fixture bytes across checkouts, including deliberate CRLF
 samples. Use LF for new text references unless the case requires another ending;
 TXT and Markdown references must preserve the input's original bytes.
+
+The helper writes the converted Markdown to `actual.md` next to `expected.md`
+before comparing them. Git ignores `actual.md`.
 
 Test runs never rewrite references. For an intentional output change, inspect
 the original document, review the complete diff and explain why the new output
