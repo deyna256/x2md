@@ -1,92 +1,27 @@
 # File-based end-to-end tests
 
-These tests convert prepared files through the public API and compare the entire
-Markdown result with reviewed references. Run all cases or filter by format:
+The EPUB fixtures convert stored documents through the public API with OCR
+Off and compare the entire Markdown output with independently reviewed references.
+The [investigation report](REPORT.md) records known discrepancies.
 
 ```sh
 cargo test --locked --test e2e
-cargo test --locked --test e2e docx::
+cargo test --locked --test e2e epub::
+cargo test --locked --test e2e epub::english_text -- --exact
+cargo test --locked --test e2e generator::tests::
 ```
 
-The target also runs with `cargo test --locked` and the existing `just ci`.
-The initial scaffold has helper checks only; format cases are added separately.
+Each case lives at `e2e/fixtures/epub/<case>/` with an `input.epub`,
+`expected.md`, and a provenance README. New case directories are discovered at
+build time and become individually named standard Cargo tests. A directory name
+must begin with a lowercase ASCII letter and contain only lowercase ASCII letters,
+digits and hyphens; hyphens become underscores in test names. Rust keywords and
+name collisions are rejected. The generator and its four tests run as part of the
+existing e2e target. The build script requires this format's fixture directory to
+exist and contain cases, including during ordinary builds and dependency builds.
 
-## Layout
-
-```text
-e2e/
-  main.rs                       # one Cargo test target; registers format modules
-  support.rs                    # shared conversion and exact comparison
-  docx.rs                       # named DOCX tests
-  pdf.rs                        # named PDF tests; other formats follow this pattern
-  fixtures/
-    docx/
-      report/
-        input.docx
-        expected.md
-        README.md
-      formulas/
-        input.docx
-        expected.md
-        README.md
-    pdf/
-      native-report/
-        input.pdf
-        expected.md
-        README.md
-```
-
-Each case has its own directory under `fixtures/<format>/<case>/`. Use lowercase
-descriptive names with hyphens. The format directories are `csv`, `djvu`, `docx`,
-`epub`, `html`, `markdown`, `odt`, `pdf`, `pptx`, `tsv` and `txt`.
-Remove a format's `.gitkeep` when adding its first case.
-
-## Adding a case
-
-1. Add a complete prepared input as `input.<extension>`. Use `.md` for Markdown
-   and `.txt` for TXT. Prefer files saved by document applications or other real
-   redistributable documents. Tests read the stored bytes; they do not generate
-   documents or download inputs at runtime.
-2. Record the input's source or author, redistribution permission, and how it
-   was prepared in the case's `README.md`. For application exports, record the
-   application/version and retain editable sources when practical. Describe the
-   content this case checks and any relevant documented conversion limits.
-3. Add `expected.md`. Review the entire result against the original document and
-   the [conversion guide](../docs/guide.md). A converter's current output alone
-   is not sufficient evidence that the reference is correct. Keep separate cases
-   for constructs that are easier to inspect independently, such as formulas.
-4. Add a named test in `e2e/<format>.rs` using the shared helper. For example,
-   the DOCX module would contain:
-
-   ```rust,ignore
-   use crate::support::assert_golden;
-   use x2md::FileFormat;
-
-   #[test]
-   fn report() {
-       assert_golden("docx/report/input.docx", FileFormat::Docx);
-   }
-   ```
-
-5. Run the case and confirm a deliberate reference change makes it fail. Restore
-   the approved reference afterwards. Run `just ci` before submitting.
-
-Missing inputs, missing references, conversion errors and differences fail the
-test. Each named case appears separately, for example `docx::report`. The helper
-uses OCR Off, so PDF and DjVu cases should contain embedded text. This set does
-not evaluate OCR quality. Some native PDF extraction paths still require the
-tools documented in the conversion guide.
-
-## References and file bytes
-
-Comparison is exact: no trimming, newline normalization or Markdown rendering.
-Blank lines, trailing spaces and final newlines are part of the reference. Git
-attributes preserve fixture bytes across checkouts, including deliberate CRLF
-samples. Use LF for new text references unless the case requires another ending;
-TXT and Markdown references must preserve the input's original bytes.
-
-Test runs never rewrite references. For an intentional output change, inspect
-the original document, review the complete diff and explain why the new output
-is correct before updating `expected.md`. Adding a case must not require changes
-to the shared helper, Cargo configuration or CI. The `e2e/` tree is included in
-the crate package so the registered target and its fixtures stay together.
+The helper reads the reference before conversion, writes `actual.md` alongside it,
+and compares complete strings without normalization. It never writes the reference.
+The output file is ignored by Git and excluded from packages. Concurrent runs of the
+same case write to the same output path; the fixture directory must be writable.
+Review intentional changes against the original document before updating a reference.
