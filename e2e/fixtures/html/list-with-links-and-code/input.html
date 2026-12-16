@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Список команд со ссылками и кодом</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.4rem; margin-top: 2rem; }
+p { margin: 0 0 0.8rem; }
+ul { margin: 0 0 1rem 1.2rem; }
+li { margin: 0 0 0.5rem; }
+code { font-family: "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Список команд со ссылками и кодом</h1>
+<p>Эта страница — образец для сквозных проверок конвертера. Она
+проверяет, что пункты списка, в которых есть ссылки и встроенный
+код, сохраняют и текст ссылки, и адрес, и оформление кода.</p>
+
+<p>Ниже собраны команды для работы с вымышленным проектом. Адреса
+ссылок ведут на зарезервированные домены, названия команд
+придуманы для примера, персональных данных на странице нет.</p>
+
+<h2>Работа с исходным кодом</h2>
+<ul>
+<li>Состояние рабочего дерева: <a href="https://example.org/docs/status">описание команды</a>, вызов <code>git status</code>.</li>
+<li>История коммитов: <a href="https://example.org/docs/log">описание команды</a>, вызов <code>git log --oneline</code>.</li>
+<li>Разница между ревизиями: <a href="https://example.org/docs/diff">описание команды</a>, вызов <code>git diff</code>.</li>
+<li>Временное сохранение правок: <a href="https://example.org/docs/stash">описание команды</a>, вызов <code>git stash</code>.</li>
+<li>Создание ветки: <a href="https://example.org/docs/branch">описание команды</a>, вызов <code>git branch feature</code>.</li>
+<li>Переход на ветку: <a href="https://example.org/docs/switch">описание команды</a>, вызов <code>git switch feature</code>.</li>
+<li>Слияние веток: <a href="https://example.org/docs/merge">описание команды</a>, вызов <code>git merge feature</code>.</li>
+</ul>
+
+<p>Все команды этой группы безопасны: они только читают состояние
+репозитория или создают новую ветку. Исключение — слияние, которое
+меняет историю, поэтому перед ним принято смотреть разницу.</p>
+
+<h2>Сборка и проверки</h2>
+<ul>
+<li>Сборка проекта: <a href="https://example.org/docs/build">описание команды</a>, вызов <code>cargo build</code>.</li>
+<li>Сборка с оптимизацией: <a href="https://example.org/docs/release">описание команды</a>, вызов <code>cargo build --release</code>.</li>
+<li>Запуск проверок: <a href="https://example.org/docs/test">описание команды</a>, вызов <code>cargo test --locked</code>.</li>
+<li>Запуск одного теста: <a href="https://example.org/docs/test-filter">описание команды</a>, вызов <code>cargo test html</code>.</li>
+<li>Форматирование кода: <a href="https://example.org/docs/fmt">описание команды</a>, вызов <code>cargo fmt</code>.</li>
+<li>Статический анализ: <a href="https://example.org/docs/clippy">описание команды</a>, вызов <code>cargo clippy</code>.</li>
+<li>Проверка зависимостей: <a href="https://example.org/docs/tree">описание команды</a>, вызов <code>cargo tree</code>.</li>
+</ul>
+
+<p>Флаги <code>--locked</code> и <code>--release</code> меняют
+поведение команды, поэтому их нельзя забывать в описании. В списке
+они стоят рядом с командой, чтобы читатель видел полный вызов.</p>
+
+<h2>Работа с файлами</h2>
+<ul>
+<li>Список файлов в каталоге: <a href="https://example.org/docs/list">описание команды</a>, вызов <code>ls -la</code>.</li>
+<li>Копирование файла: <a href="https://example.org/docs/copy">описание команды</a>, вызов <code>cp report.md backup.md</code>.</li>
+<li>Перемещение файла: <a href="https://example.org/docs/move">описание команды</a>, вызов <code>mv old.md new.md</code>.</li>
+<li>Удаление файла: <a href="https://example.org/docs/remove">описание команды</a>, вызов <code>rm notes.txt</code>.</li>
+<li>Поиск по содержимому: <a href="https://example.org/docs/grep">описание команды</a>, вызов <code>grep -r "искомая строка" src</code>.</li>
+<li>Подсчёт строк в файле: <a href="https://example.org/docs/count">описание команды</a>, вызов <code>wc -l input.html</code>.</li>
+<li>Сравнение двух файлов: <a href="https://example.org/docs/compare">описание команды</a>, вызов <code>diff first.md second.md</code>.</li>
+</ul>
+
+<p>Команды этой группы работают с файлами на диске, поэтому перед
+удалением принято смотреть, что именно будет удалено. Ссылка в
+каждом пункте ведёт на страницу с примерами, где показаны
+последствия неверного вызова.</p>
+
+<h2>Архивы и резервные копии</h2>
+<ul>
+<li>Создание архива: <a href="https://example.org/docs/archive">описание команды</a>, вызов <code>tar -czf backup.tar.gz src</code>.</li>
+<li>Просмотр состава архива: <a href="https://example.org/docs/archive-list">описание команды</a>, вызов <code>tar -tzf backup.tar.gz</code>.</li>
+<li>Распаковка архива: <a href="https://example.org/docs/archive-extract">описание команды</a>, вызов <code>tar -xzf backup.tar.gz</code>.</li>
+<li>Копия каталога: <a href="https://example.org/docs/dir-copy">описание команды</a>, вызов <code>cp -r src backup</code>.</li>
+</ul>
+
+<p>Резервная копия считается сделанной только тогда, когда она
+проверена. Поэтому в списке есть команда просмотра состава архива:
+она показывает, что файл действительно попал внутрь.</p>
+
+<h2>Как читать этот список</h2>
+<p>Каждый пункт устроен одинаково: название задачи, ссылка на
+справку и команда, которую нужно ввести. Одинаковая форма
+позволяет читателю найти нужную строку по началу пункта, не
+перечитывая весь список.</p>
+
+<p>Встроенный код выделен так, чтобы его можно было скопировать без
+кавычек и без точки в конце. Если команда длинная, она всё равно
+остаётся в одной строке, потому что перенос внутри команды
+испортит вызов.</p>
+
+<p>Ссылки ведут на зарезервированный домен example.org, который
+не существует в сети. Это сделано намеренно: конвертер не загружает
+страницы, а читателю не нужны настоящие адреса.</p>
+<h2>Сеть и загрузка</h2>
+<ul>
+<li>Проверка доступности узла: <a href="https://example.org/docs/ping">описание команды</a>, вызов <code>ping example.org</code>.</li>
+<li>Загрузка файла: <a href="https://example.org/docs/curl">описание команды</a>, вызов <code>curl -o page.html https://example.org/</code>.</li>
+<li>Загрузка с сохранением имени: <a href="https://example.org/docs/curl-remote">описание команды</a>, вызов <code>curl -O https://example.org/file.zip</code>.</li>
+<li>Просмотр заголовков ответа: <a href="https://example.org/docs/headers">описание команды</a>, вызов <code>curl -I https://example.org/</code>.</li>
+<li>Проверка открытого порта: <a href="https://example.org/docs/port">описание команды</a>, вызов <code>nc -z example.org 443</code>.</li>
+<li>Копирование по защищённому протоколу: <a href="https://example.org/docs/scp">описание команды</a>, вызов <code>scp report.md user@example.org:/backup</code>.</li>
+</ul>
+
+<p>Команды этой группы обращаются к сети, поэтому их результат
+зависит от окружения. Перед запуском стоит убедиться, что адрес
+указан верно.</p>
+
+<h2>Текст и разметка</h2>
+<ul>
+<li>Замена подстроки в файле: <a href="https://example.org/docs/sed">описание команды</a>, вызов <code>sed -i "s/old/new/" notes.txt</code>.</li>
+<li>Вывод первых строк: <a href="https://example.org/docs/head">описание команды</a>, вызов <code>head -n 20 input.html</code>.</li>
+<li>Вывод последних строк: <a href="https://example.org/docs/tail">описание команды</a>, вызов <code>tail -n 20 report.md</code>.</li>
+<li>Сортировка строк: <a href="https://example.org/docs/sort">описание команды</a>, вызов <code>sort names.txt</code>.</li>
+<li>Удаление повторов: <a href="https://example.org/docs/uniq">описание команды</a>, вызов <code>uniq names.txt</code>.</li>
+<li>Подсчёт вхождений: <a href="https://example.org/docs/count-words">описание команды</a>, вызов <code>grep -c "слово" text.txt</code>.</li>
+</ul>
+
+<p>Эти команды меняют или читают содержимое файлов. Команда с
+флагом <code>-i</code> переписывает файл на месте, поэтому перед
+ней принято делать копию.</p>
+
+<h2>Журналы</h2>
+<ul>
+<li>Просмотр журнала: <a href="https://example.org/docs/journal">описание команды</a>, вызов <code>journalctl -u service</code>.</li>
+<li>Журнал за сегодня: <a href="https://example.org/docs/journal-today">описание команды</a>, вызов <code>journalctl --since today</code>.</li>
+<li>Поиск ошибок: <a href="https://example.org/docs/journal-errors">описание команды</a>, вызов <code>journalctl -p err</code>.</li>
+<li>Размер каталога: <a href="https://example.org/docs/du">описание команды</a>, вызов <code>du -sh logs</code>.</li>
+<li>Свободное место: <a href="https://example.org/docs/df">описание команды</a>, вызов <code>df -h</code>.</li>
+<li>Очистка старых журналов: <a href="https://example.org/docs/vacuum">описание команды</a>, вызов <code>journalctl --vacuum-time=7d</code>.</li>
+</ul>
+
+<p>Журналы занимают место быстрее, чем кажется. Команда очистки
+удаляет записи старше недели, и это единственная команда в списке,
+которая что-то удаляет безвозвратно.</p>
+<h2>Документация</h2>
+<ul>
+<li>Сборка документации: <a href="https://example.org/docs/docs-build">описание команды</a>, вызов <code>mkdocs build</code>.</li>
+<li>Проверка ссылок: <a href="https://example.org/docs/docs-links">описание команды</a>, вызов <code>mkdocs linkcheck</code>.</li>
+<li>Просмотр результата: <a href="https://example.org/docs/docs-serve">описание команды</a>, вызов <code>mkdocs serve</code>.</li>
+<li>Очистка сборки: <a href="https://example.org/docs/docs-clean">описание команды</a>, вызов <code>rm -r site</code>.</li>
+<li>Подсчёт слов: <a href="https://example.org/docs/docs-words">описание команды</a>, вызов <code>wc -w docs/guide.md</code>.</li>
+<li>Поиск заголовков: <a href="https://example.org/docs/docs-headings">описание команды</a>, вызов <code>grep "^#" docs/guide.md</code>.</li>
+</ul>
+
+<p>Документация собирается из исходных файлов, которые лежат в
+каталоге docs. Команда сборки читает эти файлы и создаёт каталог
+site, который не проверяется в систему контроля версий.</p>
+
+<h2>Резервные копии</h2>
+<ul>
+<li>Копия базы данных: <a href="https://example.org/docs/backup-db">описание команды</a>, вызов <code>cp base.db backup/base.db</code>.</li>
+<li>Копия конфигурации: <a href="https://example.org/docs/backup-config">описание команды</a>, вызов <code>cp config.toml backup/config.toml</code>.</li>
+<li>Архив копий: <a href="https://example.org/docs/backup-archive">описание команды</a>, вызов <code>tar -czf backup.tar.gz backup</code>.</li>
+<li>Проверка архива: <a href="https://example.org/docs/backup-check">описание команды</a>, вызов <code>tar -tzf backup.tar.gz</code>.</li>
+<li>Восстановление файла: <a href="https://example.org/docs/backup-restore">описание команды</a>, вызов <code>cp backup/config.toml config.toml</code>.</li>
+<li>Сравнение с оригиналом: <a href="https://example.org/docs/backup-diff">описание команды</a>, вызов <code>diff config.toml backup/config.toml</code>.</li>
+</ul>
+
+<p>Резервная копия считается рабочей только после того, как файл из
+неё восстановлен и сравнён с оригиналом. Копия, которую никогда не
+восстанавливали, может оказаться пустой.</p>
+<h2>Поиск и замена</h2>
+<ul>
+<li>Поиск по файлам: <a href="https://example.org/docs/rg">описание команды</a>, вызов <code>rg "искомая строка" src</code>.</li>
+<li>Поиск с номерами строк: <a href="https://example.org/docs/rg-line">описание команды</a>, вызов <code>rg -n "искомая строка" src</code>.</li>
+<li>Поиск без учёта регистра: <a href="https://example.org/docs/rg-case">описание команды</a>, вызов <code>rg -i "искомая строка" src</code>.</li>
+<li>Замена в одном файле: <a href="https://example.org/docs/sed-file">описание команды</a>, вызов <code>sed -i "s/старое/новое/" file.txt</code>.</li>
+<li>Замена во всех файлах: <a href="https://example.org/docs/sed-all">описание команды</a>, вызов <code>sed -i "s/старое/новое/" src/*.txt</code>.</li>
+<li>Предварительный просмотр замены: <a href="https://example.org/docs/sed-preview">описание команды</a>, вызов <code>sed "s/старое/новое/" file.txt</code>.</li>
+<li>Подсчёт найденных строк: <a href="https://example.org/docs/rg-count">описание команды</a>, вызов <code>rg -c "искомая строка" src</code>.</li>
+<li>Список файлов с совпадениями: <a href="https://example.org/docs/rg-files">описание команды</a>, вызов <code>rg -l "искомая строка" src</code>.</li>
+</ul>
+
+<p>Замена без предварительного просмотра опасна: флаг
+<code>-i</code> переписывает файл на месте, и вернуть прежний текст
+можно только из резервной копии.</p>
+<h2>Сравнение и откат</h2>
+<ul>
+<li>Сравнение с эталоном: <a href="https://example.org/docs/compare">описание команды</a>, вызов <code>diff expected.md result.md</code>.</li>
+<li>Просмотр различий: <a href="https://example.org/docs/diff-stat">описание команды</a>, вызов <code>diff --stat expected.md result.md</code>.</li>
+<li>Откат последнего запуска: <a href="https://example.org/docs/undo">описание команды</a>, вызов <code>git checkout -- .</code>.</li>
+<li>Восстановление файла: <a href="https://example.org/docs/restore">описание команды</a>, вызов <code>cp backup/result.md result.md</code>.</li>
+<li>Список изменённых файлов: <a href="https://example.org/docs/changed">описание команды</a>, вызов <code>git status --short</code>.</li>
+<li>Сохранение копии результата: <a href="https://example.org/docs/save">описание команды</a>, вызов <code>cp result.md saved/result.md</code>.</li>
+</ul>
+
+<p>Откат и восстановление — разные вещи. Откат возвращает файл к
+состоянию, которое было до правки, а восстановление берёт файл из
+резервной копии.</p>
+
+<p>Все команды этой группы меняют файлы, поэтому перед ними
+принято смотреть список изменённых файлов.</p>
+</div>
+</body>
+</html>

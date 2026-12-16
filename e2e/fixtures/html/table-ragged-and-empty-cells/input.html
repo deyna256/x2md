@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ragged rows and empty cells</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+table {
+  border-collapse: collapse;
+  margin: 0 0 1.2rem;
+  width: 100%;
+}
+th, td {
+  border: 1px solid #d0d0c8;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+th { background: #f0f0ea; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Ragged rows and empty cells</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that a table whose rows have different lengths keeps every
+cell, that a row which is shorter than the header is padded, and that
+an empty cell stays empty.</p>
+
+<p>The tables below describe a fictional delivery service. The data is
+invented for the sample, and no real company is described here.</p>
+
+<h2>Orders of one day</h2>
+<p>The first table has a header of four columns. Some rows fill all four
+columns, some stop earlier, and one row has an empty cell in the
+middle.</p>
+
+<table>
+<thead>
+<tr><th>Order</th><th>City</th><th>Weight</th><th>Note</th></tr>
+</thead>
+<tbody>
+<tr><td>A-101</td><td>Oslo</td><td>2 kg</td><td>Leave at the door</td></tr>
+<tr><td>A-102</td><td>Bergen</td><td>5 kg</td></tr>
+<tr><td>A-103</td><td>Oslo</td><td></td><td>Weight was not measured</td></tr>
+<tr><td>A-104</td><td>Tromso</td><td>1 kg</td><td>Fragile</td></tr>
+<tr><td>A-105</td><td>Bergen</td></tr>
+<tr><td>A-106</td><td></td><td>7 kg</td><td>City is unknown</td></tr>
+<tr><td>A-107</td></tr>
+<tr><td>A-108</td><td>Oslo</td><td>3 kg</td><td></td></tr>
+</tbody>
+</table>
+
+<p>The rows that stop early are not errors. They are what a table looks
+like when the data was collected by hand and some values are missing,
+and the converter has to show the missing values as empty cells rather
+than as text.</p>
+
+<h2>A weekly schedule</h2>
+<p>The second table is a schedule. The empty cells mean that nothing
+happens in that slot, and the header has five columns.</p>
+
+<table>
+<thead>
+<tr><th>Day</th><th>Morning</th><th>Afternoon</th><th>Evening</th><th>Night</th></tr>
+</thead>
+<tbody>
+<tr><td>Monday</td><td>Sorting</td><td>Delivery</td><td></td><td></td></tr>
+<tr><td>Tuesday</td><td>Sorting</td><td></td><td>Delivery</td><td></td></tr>
+<tr><td>Wednesday</td><td></td><td>Delivery</td><td>Delivery</td><td></td></tr>
+<tr><td>Thursday</td><td>Sorting</td><td>Delivery</td><td></td><td>Storage</td></tr>
+<tr><td>Friday</td><td>Sorting</td><td></td><td></td><td></td></tr>
+<tr><td>Saturday</td><td></td><td>Delivery</td><td></td></tr>
+<tr><td>Sunday</td><td></td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+
+<p>The last row of the schedule has no work at all. It is still a row,
+and the result has to show it with five empty cells instead of
+dropping it.</p>
+
+<h2>Stock of a small warehouse</h2>
+<p>The third table has a header of three columns and rows of two kinds:
+rows that are complete and rows that are missing the last value.</p>
+
+<table>
+<thead>
+<tr><th>Item</th><th>Shelf</th><th>Count</th></tr>
+</thead>
+<tbody>
+<tr><td>Boxes</td><td>North</td><td>120</td></tr>
+<tr><td>Tape</td><td>North</td><td></td></tr>
+<tr><td>Labels</td><td>South</td><td>400</td></tr>
+<tr><td>Scales</td><td></td><td>2</td></tr>
+<tr><td>Gloves</td><td>South</td></tr>
+<tr><td>Markers</td><td>West</td><td>35</td></tr>
+<tr><td>Bags</td><td></td></tr>
+</tbody>
+</table>
+
+<p>A row that ends after the second cell leaves the third cell empty.
+The converter pads such a row, so the result has the same number of
+columns in every row.</p>
+
+<h2>What the result has to keep</h2>
+<p>Every table on this page has to arrive in the result with the same
+number of columns in every row. A short row is padded with empty cells,
+and an empty cell stays empty.</p>
+
+<p>The padding is a detail of the implementation, not a promise of the
+guide. What the guide promises is that the table is compact, and that
+is what the result shows.</p>
+
+<p>The order of the rows is the order of the source page. A row that
+looks empty is still a row, and it keeps its place between its
+neighbours.</p>
+<h2>Deliveries of one week</h2>
+<p>The fourth table has a header of five columns. The rows are short in
+different places, so the result has to pad them in different columns.</p>
+
+<table>
+<thead>
+<tr><th>Day</th><th>Route</th><th>Driver</th><th>Vehicle</th><th>Comment</th></tr>
+</thead>
+<tbody>
+<tr><td>Monday</td><td>North</td><td>Anna</td><td>Van</td><td>On time</td></tr>
+<tr><td>Monday</td><td>South</td><td>Boris</td><td>Car</td></tr>
+<tr><td>Tuesday</td><td>North</td><td>Anna</td><td></td><td>Vehicle was in service</td></tr>
+<tr><td>Tuesday</td><td>East</td><td></td><td>Van</td><td>Driver was replaced</td></tr>
+<tr><td>Wednesday</td><td>South</td><td>Boris</td><td>Car</td><td>Late by one hour</td></tr>
+<tr><td>Wednesday</td><td></td><td>Vera</td><td>Van</td></tr>
+<tr><td>Thursday</td><td>North</td><td>Anna</td><td>Van</td><td></td></tr>
+<tr><td>Thursday</td><td>East</td><td>Vera</td></tr>
+<tr><td>Friday</td><td>South</td><td>Boris</td><td>Car</td><td>Two extra stops</td></tr>
+<tr><td>Friday</td><td>North</td><td></td><td></td><td>Route was cancelled</td></tr>
+<tr><td>Saturday</td><td>East</td><td>Vera</td><td>Van</td><td>Short shift</td></tr>
+<tr><td>Saturday</td><td></td><td></td><td></td><td>No delivery</td></tr>
+<tr><td>Sunday</td><td>North</td></tr>
+</tbody>
+</table>
+
+<p>The fifth table has a header of three columns and rows that are
+complete, short or empty in the middle.</p>
+
+<table>
+<thead>
+<tr><th>Item</th><th>Shelf</th><th>Count</th></tr>
+</thead>
+<tbody>
+<tr><td>Envelopes</td><td>North</td><td>300</td></tr>
+<tr><td>Envelopes</td><td>South</td><td></td></tr>
+<tr><td>Boxes</td><td></td><td>120</td></tr>
+<tr><td>Boxes</td><td>West</td></tr>
+<tr><td>Tape</td><td>North</td><td>40</td></tr>
+<tr><td>Tape</td><td></td><td></td></tr>
+<tr><td>Labels</td><td>South</td><td>400</td></tr>
+<tr><td>Labels</td><td>West</td><td>150</td></tr>
+<tr><td>Gloves</td><td></td><td>20</td></tr>
+<tr><td>Gloves</td><td>South</td></tr>
+<tr><td>Markers</td><td>West</td><td>35</td></tr>
+<tr><td>Bags</td><td>North</td><td>80</td></tr>
+<tr><td>Bags</td><td></td><td></td></tr>
+<tr><td>Scales</td><td>West</td><td>2</td></tr>
+</tbody>
+</table>
+
+<p>The last table shows the three shapes a row can have: complete, short
+and empty in the middle. All three shapes appear in one table, so the
+result can be checked row by row.</p>
+<h2>Returns of one day</h2>
+<p>The sixth table is a list of returns. A return is a parcel that came
+back, and most rows are missing at least one value.</p>
+
+<table>
+<thead>
+<tr><th>Parcel</th><th>Reason</th><th>Weight</th><th>Comment</th></tr>
+</thead>
+<tbody>
+<tr><td>R-01</td><td>Wrong address</td><td>1 kg</td><td>Address was incomplete</td></tr>
+<tr><td>R-02</td><td>Nobody at home</td><td></td><td>Second attempt failed</td></tr>
+<tr><td>R-03</td><td></td><td>3 kg</td><td>Reason was not recorded</td></tr>
+<tr><td>R-04</td><td>Damaged</td><td>2 kg</td></tr>
+<tr><td>R-05</td><td>Wrong address</td></tr>
+<tr><td>R-06</td><td></td><td></td><td>Everything is missing</td></tr>
+<tr><td>R-07</td><td>Refused</td><td>5 kg</td><td>Refused at the door</td></tr>
+<tr><td>R-08</td><td>Nobody at home</td><td>1 kg</td><td></td></tr>
+</tbody>
+</table>
+
+<p>The table closes the page. Every shape of row appears in it at least
+once, so the whole page can be checked with one pass over the
+result.</p>
+</div>
+</body>
+</html>

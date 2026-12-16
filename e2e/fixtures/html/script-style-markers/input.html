@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release checklist</title>
+<style>
+/* STYLE-HEAD-MARKER-4F7A1C */
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.4rem; margin-top: 2rem; }
+h3 { font-size: 1.15rem; margin-top: 1.5rem; }
+p { margin: 0 0 0.9rem; }
+ul, ol { margin: 0 0 1rem 1.2rem; }
+li { margin: 0 0 0.35rem; }
+table {
+  border-collapse: collapse;
+  margin: 0 0 1.2rem;
+  width: 100%;
+}
+th, td {
+  border: 1px solid #d0d0c8;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+th { background: #f0f0ea; }
+pre {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  background: #f4f4f0;
+  overflow-x: auto;
+}
+code { font-family: "Courier New", monospace; }
+.note { font-style: italic; color: #555; }
+</style>
+<script>
+// SCRIPT-HEAD-MARKER-4F7A1C
+var checklist = {
+  steps: ["build", "check", "tag", "publish"],
+  done: 0
+};
+function markDone(name) {
+  checklist.done += 1;
+  return name + " done, " + checklist.done + " of " + checklist.steps.length;
+}
+</script>
+</head>
+<body>
+<div class="page">
+<h1>Release checklist</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It is the integration case of the set: one page that carries every
+element the tests look for, in English and in Russian, with headings,
+lists, links, code, a table and blocks of script and style that must
+not reach the result.</p>
+
+<p class="note">Эта страница — образец для сквозных проверок
+конвертера. Она собрана так, чтобы на одной странице были заголовки,
+списки, ссылки, код, таблица и блоки script и style, которых не
+должно быть в результате.</p>
+
+<h2>Steps / Шаги</h2>
+<p>Every release follows the same four steps. The order matters, and
+the list below is the order in which they are done.</p>
+
+<ol>
+<li>Build the package — собрать пакет.</li>
+<li>Run the checks — запустить проверки.</li>
+<li>Tag the revision — пометить ревизию.</li>
+<li>Publish the notes — опубликовать заметки.</li>
+</ol>
+
+<p>Если хотя бы один шаг пропущен, релиз откладывается. Порядок
+шагов не меняется от релиза к релизу.</p>
+
+<h2>Before the build / Перед сборкой</h2>
+<ul>
+<li>The changelog is complete — список изменений заполнен.</li>
+<li>The version number is bumped — номер версии увеличен.</li>
+<li>The lock file is current — файл зависимостей актуален.</li>
+<li>The licence text is present — текст лицензии на месте.</li>
+<li>The examples still run — примеры запускаются.</li>
+</ul>
+
+<h3>Details / Подробности</h3>
+<p>Each item of the list above has a short explanation in the guide.
+The guide is at <a href="https://example.org/guide">example.org/guide</a>,
+and the local copy is at <a href="notes/latest.html">notes/latest.html</a>.</p>
+
+<p>Подробности по каждому пункту собраны в
+<a href="https://example.org/guide/checklist">разделе со списком</a>.
+Ссылка ведёт на зарезервированный домен, поэтому конвертер её не
+загружает.</p>
+
+<h2>Commands / Команды</h2>
+<p>The build runs with <code>cargo build --release</code>, and the checks
+run with <code>cargo test --locked</code>. Both commands are printed by
+the checklist script.</p>
+
+<pre><code>steps = ["build", "check", "tag", "publish"]
+for step in steps:
+    print("running", step)
+</code></pre>
+
+<p>Команды запускаются в том же порядке, что и шаги списка. Если
+первая команда завершилась ошибкой, остальные не выполняются.</p>
+
+<h2>Table / Таблица</h2>
+<table>
+<thead>
+<tr><th>Step / Шаг</th><th>Command / Команда</th><th>Owner / Ответственный</th></tr>
+</thead>
+<tbody>
+<tr><td>Build / Сборка</td><td><code>cargo build</code></td><td>Team / Команда</td></tr>
+<tr><td>Check / Проверка</td><td><code>cargo test</code></td><td>Team / Команда</td></tr>
+<tr><td>Tag / Метка</td><td><code>git tag v1.0.0</code></td><td>Release / Релиз</td></tr>
+<tr><td>Publish / Публикация</td><td><code>git push --tags</code></td><td>Release / Релиз</td></tr>
+</tbody>
+</table>
+
+<p>В таблице четыре строки и три столбца. Заголовок таблицы
+двуязычный, как и остальные заголовки страницы.</p>
+
+<h2>After the release / После релиза</h2>
+<p>After the release the notes are published and the checklist is
+archived. The archive keeps the state of the list at the moment the
+release was tagged.</p>
+
+<ul>
+<li>Archive the checklist — сохранить список.</li>
+<li>Announce the release — сообщить о релизе.</li>
+<li>Open the next cycle — начать следующий цикл.</li>
+</ul>
+
+<p>После релиза список не редактируется. Если в нём найдена
+неточность, исправление вносится в следующий цикл.</p>
+
+<h2>Known limits / Известные ограничения</h2>
+<p>The checklist does not cover everything. The items below are known
+limits of the sample, and they are written here so that a reviewer
+does not have to look for them.</p>
+
+<ul>
+<li>No images — изображений на странице нет.</li>
+<li>No nested lists — вложенных списков нет.</li>
+<li>No merged cells — объединённых ячеек нет.</li>
+<li>No forms — форм на странице нет.</li>
+</ul>
+
+<p>Известные ограничения — это не ошибки страницы, а её границы.
+Образец проверяет только то, что перечислено в первом абзаце, и
+всё остальное намеренно оставлено за пределами.</p>
+
+<h3>Review / Проверка</h3>
+<p>Before the sample is used, the visible part is compared with the
+result by hand. Every marker that is written inside a script or a
+style element is searched for in the result, and the search has to
+come back empty.</p>
+
+<p>Перед использованием образца видимая часть сравнивается с
+результатом вручную. Каждый маркер из блоков script и style
+ищется в результате, и поиск должен давать пусто.</p>
+
+<h2>Archive / Архив</h2>
+<p>When a release cycle is finished, the checklist of that cycle is
+archived. The archive keeps the state of the list at the moment the
+release was tagged.</p>
+
+<ul>
+<li>Copy the checklist — скопировать список.</li>
+<li>Store the copy with the release — сохранить копию вместе с релизом.</li>
+<li>Reset the counters — сбросить счётчики.</li>
+<li>Start the next cycle — начать следующий цикл.</li>
+</ul>
+
+<p>Архив хранится столько же, сколько и сам релиз. Список из
+архива не редактируется: он описывает состояние на момент
+публикации.</p>
+
+<script>
+// SCRIPT-BODY-MARKER-4F7A1C
+var tracking = 0;
+function countVisit() {
+  tracking += 1;
+  return tracking;
+}
+</script>
+<style>
+/* STYLE-BODY-MARKER-4F7A1C */
+.visited { color: #225; }
+.visited a { text-decoration: none; }
+</style>
+</body>
+</html>

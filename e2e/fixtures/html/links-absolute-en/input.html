@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading list with absolute links</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.4rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+ul { margin: 0 0 1rem 1.2rem; }
+li { margin: 0 0 0.4rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Reading list with absolute links</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that absolute links with the http and https schemes keep
+their destination in the Markdown result, and that the text around
+them is not disturbed.</p>
+
+<p>The page collects links for a fictional reading group that studies
+how small tools are documented. Every address below points at a
+reserved example domain, so nothing here refers to a real site, and
+the converter never fetches any of them.</p>
+
+<h2>Manuals</h2>
+<p>A manual is the longest document a project writes, and it is usually
+the one that is read least. The group starts with manuals because they
+show how a project explains a whole system rather than a single
+function.</p>
+
+<p>The first manual on the list is the
+<a href="https://example.org/manuals/intro">introduction to the tool</a>,
+which explains what the program is for before it explains any
+command. The second is the
+<a href="https://example.org/manuals/reference">reference manual</a>,
+which lists every option in alphabetical order and is used as a
+dictionary rather than read from start to end.</p>
+
+<p>The third is the
+<a href="https://example.org/manuals/troubleshooting">troubleshooting guide</a>,
+a collection of symptoms and their causes. It is the manual that gets
+opened at the worst moment, so it is written in short paragraphs with
+headings that match the error messages.</p>
+
+<p>Older material is kept as well. The
+<a href="http://example.org/manuals/legacy/v1">manual of the first
+version</a> is still online, and reading it next to the current one
+shows how much the project changed its mind about its own
+interface.</p>
+
+<h2>Articles</h2>
+<p>Articles explain one idea in a few thousand words. They age faster
+than manuals, and the group treats them as dated material: useful for
+the moment they describe, unreliable a year later.</p>
+
+<ul>
+<li><a href="https://example.org/articles/naming-files">How to name files so that they sort</a> — a short article about prefixes and zero padding.</li>
+<li><a href="https://example.org/articles/quiet-output">Quiet output for scripts</a> — why a tool that prints less is easier to automate.</li>
+<li><a href="https://example.org/articles/config-files">Configuration files that can be reviewed</a> — plain text against binary formats.</li>
+<li><a href="https://example.org/articles/changelog-habits">Changelog habits of small projects</a> — what a release note should contain.</li>
+<li><a href="https://example.org/articles/error-messages">Writing error messages for humans</a> — what a message has to say to be useful.</li>
+<li><a href="http://example.org/articles/offline-docs">Documentation that works offline</a> — an older article that still holds up.</li>
+</ul>
+
+<p>Two of the articles use the http scheme rather than https. That is
+deliberate: the sample checks that both schemes survive the
+conversion, and the addresses are never opened by the converter.</p>
+
+<h2>Specifications</h2>
+<p>Specifications are the driest material on the list and the most
+valuable. They define what a format is, and a tool that reads the
+format has to follow them to the letter.</p>
+
+<p>The group reads the
+<a href="https://example.org/specs/plain-text">plain text specification</a>
+first, because it is the shortest and sets the vocabulary for
+everything else. Then comes the
+<a href="https://example.org/specs/markup">markup specification</a>,
+which describes how a document is structured and how the parts are
+named.</p>
+
+<p>The third specification describes
+<a href="https://example.org/specs/tables">tables in text formats</a>.
+It is short, and it answers a question that comes up in every
+converter: what happens to a row that has fewer cells than the header
+row.</p>
+
+<p>A fourth document, the
+<a href="https://example.org/specs/encoding-notes">notes on character
+encoding</a>, explains why a document that looks fine in one program
+turns into nonsense in another. The group reads it once a year, mostly
+as a reminder.</p>
+
+<h2>Repositories</h2>
+<p>Source repositories are the primary material. Everything else on
+this page is a summary of something that exists in a repository
+somewhere.</p>
+
+<ul>
+<li><a href="https://example.org/repos/converter">The converter itself</a> — the tool the group is studying.</li>
+<li><a href="https://example.org/repos/fixtures">Fixture collection</a> — prepared input files used by the tests.</li>
+<li><a href="https://example.org/repos/docs-site">Documentation site</a> — the sources of the manuals listed above.</li>
+<li><a href="https://example.org/repos/scripts">Helper scripts</a> — small programs that check the fixtures.</li>
+<li><a href="http://example.org/repos/old-tools">Old tools</a> — an archive of programs that are no longer maintained.</li>
+</ul>
+
+<p>A repository is read differently from an article. Nobody reads it
+from top to bottom; the group opens the directory listing, finds the
+file whose name matches the question, and reads only that file.</p>
+
+<h2>How the list is used</h2>
+<p>Once a month the group picks one link and reads it together. The
+link is chosen from the list above, and after the meeting the list is
+updated with a short note about what was learned.</p>
+
+<p>Links are kept absolute on purpose. A relative link would break as
+soon as the page is copied somewhere else, and this page is meant to
+survive being copied into a reader or an archive.</p>
+
+<p>The converter has to keep the destination exactly as it is written
+in the page. Nothing is fetched, nothing is resolved and nothing is
+shortened, so the result can be compared with the source line by
+line.</p>
+
+<p>When the list grows, old links are moved to an archive page rather
+than deleted. A link that was useful once is usually useful again when
+the same question comes back.</p>
+<h2>Short notes</h2>
+<ul>
+<li><a href="https://example.org/notes/naming">Naming things</a> — a note about consistent names across a project.</li>
+<li><a href="https://example.org/notes/defaults">Choosing defaults</a> — which value to pick when the reader does not choose.</li>
+<li><a href="https://example.org/notes/backups">Backups that are checked</a> — a copy is not a backup until it is restored.</li>
+<li><a href="https://example.org/notes/logs">Logs worth keeping</a> — what a log has to contain to be useful later.</li>
+<li><a href="https://example.org/notes/versions">Version numbers</a> — what each part of a version number promises.</li>
+<li><a href="https://example.org/notes/deprecation">Deprecation notices</a> — how long a name stays after the announcement.</li>
+<li><a href="http://example.org/notes/plain-text">Plain text formats</a> — why a format that can be read in a text editor survives.</li>
+<li><a href="https://example.org/notes/errors">Errors and exits</a> — which exit code means what.</li>
+<li><a href="https://example.org/notes/tests">Tests as documentation</a> — a test that explains a rule is worth two paragraphs.</li>
+<li><a href="https://example.org/notes/reviews">Reviewing a change</a> — what a reviewer looks for first.</li>
+<li><a href="https://example.org/notes/migration">Migration guides</a> — the shortest path from the old version to the new one.</li>
+<li><a href="http://example.org/notes/offline">Working offline</a> — documents that do not need a network to be read.</li>
+</ul>
+
+<p>The notes are shorter than the articles and more stable. Each one
+states a single rule and the reason behind it, so a reader can quote
+the note without reading the whole page.</p>
+
+<p>Every address on this page is absolute, and every one of them
+points at a reserved domain. The converter keeps the destination as it
+is written, and it never opens a link, so the result can be compared
+with the source without any network access.</p>
+<h2>Older material</h2>
+<ul>
+<li><a href="http://example.org/archive/2019">Archive of 2019</a> — the first year of the group.</li>
+<li><a href="http://example.org/archive/2020">Archive of 2020</a> — notes about the first remote meetings.</li>
+<li><a href="https://example.org/archive/2021">Archive of 2021</a> — a year with fewer meetings.</li>
+<li><a href="https://example.org/archive/2022">Archive of 2022</a> — notes about the new reading list.</li>
+<li><a href="https://example.org/archive/2023">Archive of 2023</a> — the year the list was restructured.</li>
+<li><a href="https://example.org/archive/2024">Archive of 2024</a> — notes about the current format.</li>
+<li><a href="https://example.org/archive/index">Index of all years</a> — one page with every archive.</li>
+<li><a href="https://example.org/archive/feed">Feed of new notes</a> — a page that lists the latest additions.</li>
+</ul>
+
+<p>The archive pages use absolute addresses as well, so that a link
+copied from an old note still opens the right page.</p>
+<h2>Reference cards</h2>
+<ul>
+<li><a href="https://example.org/cards/git">Git card</a> — the commands used every day.</li>
+<li><a href="https://example.org/cards/shell">Shell card</a> — the options of the common commands.</li>
+<li><a href="https://example.org/cards/markup">Markup card</a> — the elements a converter has to know.</li>
+<li><a href="https://example.org/cards/tables">Table card</a> — how a table is built from rows and cells.</li>
+<li><a href="https://example.org/cards/links">Link card</a> — the parts of an address.</li>
+<li><a href="https://example.org/cards/encoding">Encoding card</a> — what to check when text looks wrong.</li>
+<li><a href="https://example.org/cards/backup">Backup card</a> — the order of the steps.</li>
+<li><a href="http://example.org/cards/legacy">Legacy card</a> — an older card that is still in use.</li>
+<li><a href="https://example.org/cards/release">Release card</a> — what to do before a release.</li>
+<li><a href="https://example.org/cards/review">Review card</a> — what a reviewer looks for.</li>
+<li><a href="https://example.org/cards/errors">Error card</a> — the messages and their causes.</li>
+<li><a href="https://example.org/cards/limits">Limits card</a> — the documented limits in one place.</li>
+</ul>
+
+<p>A card is one page long and is meant to be printed. The addresses
+above are absolute so that a card can be linked from anywhere, and
+none of them is opened by the converter.</p>
+<h2>Glossaries</h2>
+<ul>
+<li><a href="https://example.org/glossary/term">Term</a> — what a term means in this project.</li>
+<li><a href="https://example.org/glossary/marker">Marker</a> — the sign that a converter has to keep.</li>
+<li><a href="https://example.org/glossary/fence">Fence</a> — the line that opens a code block.</li>
+<li><a href="https://example.org/glossary/anchor">Anchor</a> — the name of a place inside a page.</li>
+<li><a href="https://example.org/glossary/base">Base</a> — the address that relative links resolve against.</li>
+<li><a href="https://example.org/glossary/label">Label</a> — the text a reader sees instead of an address.</li>
+<li><a href="https://example.org/glossary/row">Row</a> — one line of a table.</li>
+<li><a href="https://example.org/glossary/cell">Cell</a> — one field of a row.</li>
+<li><a href="http://example.org/glossary/legacy">Legacy term</a> — a term that is no longer used.</li>
+<li><a href="https://example.org/glossary/index">Index of terms</a> — every term on one page.</li>
+</ul>
+
+<p>The glossary is the last section of the page. Every address in it is
+absolute, like the addresses in the sections above.</p>
+</div>
+</body>
+</html>

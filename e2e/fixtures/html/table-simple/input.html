@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tables with a header row</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+table {
+  border-collapse: collapse;
+  margin: 0 0 1.2rem;
+  width: 100%;
+}
+th, td {
+  border: 1px solid #d0d0c8;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+th { background: #f0f0ea; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Tables with a header row</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that a table with a header row in thead and data rows in
+tbody keeps every cell, in the same order, with the header row first in
+the result.</p>
+
+<p>The six tables below describe a fictional document converter. The
+data is invented for the sample, and no real product is described
+here.</p>
+
+<h2>Input formats</h2>
+<p>The first table lists the formats the converter reads. Every row has
+the same number of cells, and the header row names the columns.</p>
+
+<table>
+<thead>
+<tr><th>Format</th><th>Extension</th><th>Structure</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>Plain text</td><td>.txt</td><td>None</td><td>Copied unchanged</td></tr>
+<tr><td>Markdown</td><td>.md</td><td>None</td><td>Copied unchanged</td></tr>
+<tr><td>HTML</td><td>.html</td><td>Body elements</td><td>Whole page is read</td></tr>
+<tr><td>CSV</td><td>.csv</td><td>Records</td><td>First record is the header</td></tr>
+<tr><td>TSV</td><td>.tsv</td><td>Records</td><td>Tab separated fields</td></tr>
+<tr><td>Word</td><td>.docx</td><td>Paragraphs and tables</td><td>Styles are ignored</td></tr>
+<tr><td>OpenDocument</td><td>.odt</td><td>Paragraphs and tables</td><td>Styles are ignored</td></tr>
+<tr><td>Presentation</td><td>.pptx</td><td>Slides</td><td>One section per slide</td></tr>
+<tr><td>PDF</td><td>.pdf</td><td>Text layer</td><td>Needs an external tool</td></tr>
+<tr><td>E-book</td><td>.epub</td><td>Chapters</td><td>Reading order from the spine</td></tr>
+<tr><td>Scan</td><td>.djvu</td><td>Pages</td><td>Needs an external tool</td></tr>
+</tbody>
+</table>
+
+<p>The extension column exists because the converter decides the
+format from the content, not from the name, and the table shows what a
+reader sees when the two disagree.</p>
+
+<h2>Output options</h2>
+<p>The second table lists the options that change the result. Each row
+names an option, the value it accepts and what the value does.</p>
+
+<table>
+<thead>
+<tr><th>Option</th><th>Values</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td>headings</td><td>keep, drop</td><td>Keeps or removes the heading markers</td></tr>
+<tr><td>lists</td><td>keep, drop</td><td>Keeps or removes the list markers</td></tr>
+<tr><td>tables</td><td>keep, drop</td><td>Keeps or removes the tables</td></tr>
+<tr><td>links</td><td>keep, labels</td><td>Keeps the address or only the label</td></tr>
+<tr><td>code</td><td>fenced, indented</td><td>Chooses the shape of a code block</td></tr>
+<tr><td>images</td><td>keep, drop</td><td>Keeps or removes the image references</td></tr>
+<tr><td>footnotes</td><td>keep, drop</td><td>Keeps or removes the notes</td></tr>
+<tr><td>metadata</td><td>keep, drop</td><td>Keeps or removes the front matter</td></tr>
+<tr><td>line breaks</td><td>keep, join</td><td>Keeps or joins the hard breaks</td></tr>
+<tr><td>empty cells</td><td>keep, fill</td><td>Keeps the empty cells or fills them</td></tr>
+<tr><td>page breaks</td><td>keep, drop</td><td>Keeps or removes the page separators</td></tr>
+<tr><td>encoding</td><td>utf-8</td><td>Declares the encoding of the result</td></tr>
+</tbody>
+</table>
+
+<p>Two options in the table have the same effect on the result but not
+the same meaning. Keeping a heading and keeping a list both preserve
+structure, but a reader who drops one of them usually wants the other
+one to stay.</p>
+
+<h2>Limits</h2>
+<p>The third table lists the limits of the converter. A limit is a
+documented promise: input that goes beyond it is rejected with an
+error instead of producing a partial result.</p>
+
+<table>
+<thead>
+<tr><th>Limit</th><th>Value</th><th>Applies to</th></tr>
+</thead>
+<tbody>
+<tr><td>Input size</td><td>8 MiB</td><td>Every format</td></tr>
+<tr><td>Nesting depth</td><td>128 levels</td><td>Markup formats</td></tr>
+<tr><td>Table cells</td><td>1000000</td><td>Tables in every format</td></tr>
+<tr><td>Link growth</td><td>32 MiB</td><td>Pages with a base address</td></tr>
+<tr><td>Archive entries</td><td>65535</td><td>E-books and packages</td></tr>
+<tr><td>Path length</td><td>255 bytes</td><td>Archive member names</td></tr>
+<tr><td>Chapter size</td><td>32 MiB</td><td>E-book chapters</td></tr>
+</tbody>
+</table>
+
+<p>The last table is the shortest one, and it is the one that is
+consulted most often. A reader who hits an error usually looks at the
+limits before anything else.</p>
+
+<h2>What the result has to keep</h2>
+<p>Every table on this page has to arrive in the result with its header
+row, its data rows and the order of the cells. The converter produces
+compact tables, so the result has no padding and no alignment.</p>
+
+<p>The header row stays the first row of the table, and a delimiter row
+follows it. Rows that are shorter than the header are padded by the
+converter, which is a detail of the implementation rather than a
+promise of the guide.</p>
+<h2>Error messages</h2>
+<p>The fourth table lists the errors a reader can meet. Every row has
+three cells: the message, the cause and the action.</p>
+
+<table>
+<thead>
+<tr><th>Message</th><th>Cause</th><th>Action</th></tr>
+</thead>
+<tbody>
+<tr><td>Input exceeds the size limit</td><td>The file is larger than 8 MiB</td><td>Split the file</td></tr>
+<tr><td>Nesting is too deep</td><td>The markup nests more than 128 levels</td><td>Flatten the structure</td></tr>
+<tr><td>Table budget exceeded</td><td>Too many cells after padding</td><td>Split the tables</td></tr>
+<tr><td>Link growth exceeded</td><td>A base address is too long</td><td>Shorten the base</td></tr>
+<tr><td>Invalid encoding</td><td>The file is not valid UTF-8</td><td>Re-encode the file</td></tr>
+<tr><td>Null character found</td><td>The file contains a zero byte</td><td>Remove the byte</td></tr>
+<tr><td>Archive is damaged</td><td>The archive cannot be opened</td><td>Restore the archive</td></tr>
+<tr><td>Member name is too long</td><td>A path inside an archive is longer than 255 bytes</td><td>Rename the member</td></tr>
+<tr><td>Chapter is too large</td><td>A chapter is larger than 32 MiB</td><td>Split the chapter</td></tr>
+<tr><td>Reading order is empty</td><td>The package has no spine</td><td>Rebuild the package</td></tr>
+<tr><td>Field count differs</td><td>A record has a different number of fields</td><td>Fix the record</td></tr>
+<tr><td>Unknown format</td><td>The content does not match the format</td><td>Choose another format</td></tr>
+<tr><td>Text layer is missing</td><td>The scan has no embedded text</td><td>Enable text extraction</td></tr>
+<tr><td>Tool is not installed</td><td>An external tool is missing</td><td>Install the tool</td></tr>
+<tr><td>Permission denied</td><td>The file cannot be read</td><td>Fix the permissions</td></tr>
+</tbody>
+</table>
+
+<p>The fifth table lists the parts of a result. It is the shortest table
+on the page, and it is the one that a reader consults when the output
+looks incomplete.</p>
+
+<table>
+<thead>
+<tr><th>Part</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>Markdown</td><td>The converted text</td></tr>
+<tr><td>Source format</td><td>The format that was read</td></tr>
+<tr><td>Backends</td><td>The components that produced the result</td></tr>
+<tr><td>Warnings</td><td>The notes collected during the conversion</td></tr>
+<tr><td>Page count</td><td>The number of pages that were read</td></tr>
+<tr><td>Duration</td><td>The time the conversion took</td></tr>
+<tr><td>Size</td><td>The size of the input in bytes</td></tr>
+</tbody>
+</table>
+
+<p>Every table on this page uses the same structure: a header row in
+thead and data rows in tbody. The converter turns the header row into
+the first row of the result and adds a delimiter row after it.</p>
+<h2>Keyboard shortcuts</h2>
+<p>The last table lists the shortcuts of the interface. It is short, and
+it is the table a reader keeps open in a second window.</p>
+
+<table>
+<thead>
+<tr><th>Key</th><th>Action</th></tr>
+</thead>
+<tbody>
+<tr><td>Enter</td><td>Start the conversion</td></tr>
+<tr><td>Escape</td><td>Stop the conversion</td></tr>
+<tr><td>Tab</td><td>Move to the next field</td></tr>
+<tr><td>Shift and Tab</td><td>Move to the previous field</td></tr>
+<tr><td>Ctrl and S</td><td>Save the result</td></tr>
+<tr><td>Ctrl and O</td><td>Open a file</td></tr>
+<tr><td>Ctrl and Q</td><td>Close the window</td></tr>
+<tr><td>F1</td><td>Open the manual</td></tr>
+</tbody>
+</table>
+
+<p>This table closes the page. Every table above it uses the same
+structure, so the result can be checked table by table.</p>
+</div>
+</body>
+</html>

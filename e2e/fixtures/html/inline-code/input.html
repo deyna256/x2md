@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inline code in a command reference</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+ul { margin: 0 0 1rem 1.2rem; }
+li { margin: 0 0 0.35rem; }
+code { font-family: "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Inline code in a command reference</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that the code element inside a paragraph or a list item is
+rendered as inline code, and that the text around it keeps its
+spacing.</p>
+
+<p>The commands below belong to a fictional workstation. They are
+written the way a reference page writes them: a short description, then
+the command itself. Nothing on this page is fetched or executed by the
+converter.</p>
+
+<h2>Working with the repository</h2>
+<p>The first group reads the state of the repository. None of these
+commands changes a file, so they are safe to run at any moment. The
+output of <code>git status</code> is the one that is looked at most
+often.</p>
+
+<ul>
+<li>Show the working tree — <code>git status</code>.</li>
+<li>Show the history in one line per commit — <code>git log --oneline</code>.</li>
+<li>Show what changed since the last commit — <code>git diff</code>.</li>
+<li>Show the branches — <code>git branch</code>.</li>
+<li>Create a branch — <code>git branch feature</code>.</li>
+<li>Switch to a branch — <code>git switch feature</code>.</li>
+<li>Merge a branch into the current one — <code>git merge feature</code>.</li>
+<li>Save the current changes for later — <code>git stash</code>.</li>
+</ul>
+
+<h2>Building and testing</h2>
+<p>The second group builds the project and runs its checks. The flag
+<code>--locked</code> forbids changing the lock file, which is what a
+repeatable build needs.</p>
+
+<ul>
+<li>Build the project — <code>cargo build</code>.</li>
+<li>Build with optimisation — <code>cargo build --release</code>.</li>
+<li>Run the tests — <code>cargo test --locked</code>.</li>
+<li>Run one test by name — <code>cargo test html</code>.</li>
+<li>Format the sources — <code>cargo fmt</code>.</li>
+<li>Run the static analysis — <code>cargo clippy</code>.</li>
+<li>Show the dependency tree — <code>cargo tree</code>.</li>
+<li>Remove the build output — <code>cargo clean</code>.</li>
+</ul>
+
+<h2>Inspecting files</h2>
+<p>The third group looks at files without changing them. A file that is
+too long to read is usually read in parts, with <code>head</code> and
+<code>tail</code>.</p>
+
+<ul>
+<li>List the directory — <code>ls -la</code>.</li>
+<li>Count the lines of a file — <code>wc -l input.html</code>.</li>
+<li>Show the first lines — <code>head -n 20 report.md</code>.</li>
+<li>Show the last lines — <code>tail -n 20 report.md</code>.</li>
+<li>Search for a word — <code>grep -r "слово" src</code>.</li>
+<li>Compare two files — <code>diff first.md second.md</code>.</li>
+<li>Show the file type — <code>file archive.tar.gz</code>.</li>
+<li>Show the size of a directory — <code>du -sh logs</code>.</li>
+</ul>
+
+<h2>Editing text</h2>
+<p>The fourth group changes text files. A command with the flag
+<code>-i</code> writes the result back into the same file, so a copy
+is made first.</p>
+
+<ul>
+<li>Replace a word in a file — <code>sed -i "s/old/new/" notes.txt</code>.</li>
+<li>Sort the lines — <code>sort names.txt</code>.</li>
+<li>Remove the repeated lines — <code>uniq names.txt</code>.</li>
+<li>Change the case — <code>tr a-z A-Z</code>.</li>
+<li>Cut a column — <code>cut -d: -f1 list.txt</code>.</li>
+<li>Join two files by a column — <code>join first.txt second.txt</code>.</li>
+<li>Number the lines — <code>nl notes.txt</code>.</li>
+<li>Count the words — <code>wc -w notes.txt</code>.</li>
+</ul>
+
+<h2>Archives and copies</h2>
+<p>The fifth group packs and unpacks files. The flag
+<code>-v</code> makes the command print what it does, which is useful
+when the archive is large.</p>
+
+<ul>
+<li>Create an archive — <code>tar -czf backup.tar.gz src</code>.</li>
+<li>List the contents — <code>tar -tzf backup.tar.gz</code>.</li>
+<li>Extract an archive — <code>tar -xzf backup.tar.gz</code>.</li>
+<li>Copy a file — <code>cp report.md backup.md</code>.</li>
+<li>Copy a directory — <code>cp -r src backup</code>.</li>
+<li>Move a file — <code>mv old.md new.md</code>.</li>
+<li>Remove a file — <code>rm notes.txt</code>.</li>
+<li>Synchronise two directories — <code>rsync -a src backup</code>.</li>
+</ul>
+
+<h2>Processes and services</h2>
+<p>The sixth group looks at what is running. The command
+<code>ps</code> is read only, and <code>kill</code> is the only one in
+this group that changes anything.</p>
+
+<ul>
+<li>List the processes — <code>ps aux</code>.</li>
+<li>Find a process by name — <code>pgrep -a converter</code>.</li>
+<li>Stop a process — <code>kill 4242</code>.</li>
+<li>Show the service status — <code>systemctl status service</code>.</li>
+<li>Start a service — <code>systemctl start service</code>.</li>
+<li>Stop a service — <code>systemctl stop service</code>.</li>
+<li>Show the journal — <code>journalctl -u service</code>.</li>
+<li>Show the free memory — <code>free -h</code>.</li>
+</ul>
+
+<h2>Network checks</h2>
+<p>The seventh group checks the network. Every command here sends a
+request, so the result depends on the environment, and the addresses
+used in the examples are reserved.</p>
+
+<ul>
+<li>Check that a host answers — <code>ping example.org</code>.</li>
+<li>Download a page — <code>curl -o page.html https://example.org/</code>.</li>
+<li>Show the response headers — <code>curl -I https://example.org/</code>.</li>
+<li>Check an open port — <code>nc -z example.org 443</code>.</li>
+<li>Resolve a name — <code>dig example.org</code>.</li>
+<li>Show the route — <code>traceroute example.org</code>.</li>
+<li>Show the local addresses — <code>ip addr</code>.</li>
+<li>Copy a file to a server — <code>scp report.md user@example.org:/backup</code>.</li>
+</ul>
+
+<h2>Environment and shell</h2>
+<p>The last group looks at the shell itself. A variable that is set
+with <code>export</code> is visible to the programs that the shell
+starts.</p>
+
+<ul>
+<li>Show the environment — <code>env</code>.</li>
+<li>Set a variable — <code>export EDITOR=nano</code>.</li>
+<li>Show the command history — <code>history</code>.</li>
+<li>Create an alias — <code>alias ll="ls -la"</code>.</li>
+<li>Show the current directory — <code>pwd</code>.</li>
+<li>Change the directory — <code>cd src</code>.</li>
+<li>Show the manual of a command — <code>man tar</code>.</li>
+<li>Show the help of a command — <code>tar --help</code>.</li>
+</ul>
+
+<h2>How the page is written</h2>
+<p>Every command on this page is written inside a code element, and
+every description is plain text. The two never mix inside one
+element, so the result has a clear boundary between the prose and the
+command.</p>
+
+<p>A command that contains a space is still one code span. The
+converter does not split it, and it does not add anything to the
+inside of the span, which keeps the command ready to be copied.</p>
+
+<p>The descriptions avoid punctuation that could be mistaken for part
+of the command. A command ends with the closing backtick of its span,
+and the sentence ends after it.</p>
+<h2>Short forms</h2>
+<p>Some commands are used so often that they are shortened by an
+alias. The alias is defined once in the shell configuration, and from
+then on the short form is used.</p>
+
+<ul>
+<li>Status of the tree — <code>gs</code>.</li>
+<li>Log in one line — <code>gl</code>.</li>
+<li>Diff of the last change — <code>gd</code>.</li>
+<li>Build and test — <code>bt</code>.</li>
+<li>List of files — <code>ll</code>.</li>
+<li>Search in sources — <code>rg</code>.</li>
+<li>Show the tree of directories — <code>tr</code>.</li>
+<li>Go one directory up — <code>up</code>.</li>
+<li>Show the free space — <code>df</code>.</li>
+<li>Show the manual — <code>man</code>.</li>
+</ul>
+
+<p>An alias is a convenience, not a standard. A script that is written
+for another machine should use the full command, because the alias may
+not exist there.</p>
+</div>
+</body>
+</html>

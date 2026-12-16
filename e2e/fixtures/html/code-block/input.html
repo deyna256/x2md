@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code blocks with indentation</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+pre {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  background: #f4f4f0;
+  overflow-x: auto;
+}
+code { font-family: "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Code blocks with indentation</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that a code block written as pre and code keeps the
+indentation of every line, including the blank lines between the
+statements.</p>
+
+<p>The four listings below are written by hand for this sample. They
+describe a small tool that renames files in bulk, and they are meant
+to be read as text: nothing on this page is executed by the
+converter.</p>
+
+<h2>A script that collects the names</h2>
+<p>The first listing reads a directory and prints the names that will
+change. The indentation shows the structure of the loop, and the blank
+line before the return statement separates the two halves of the
+function.</p>
+
+<pre><code>def collect_names(folder, suffix):
+    names = []
+    for entry in sorted(folder):
+        if not entry.endswith(suffix):
+            continue
+        if entry.startswith("."):
+            continue
+        names.append(entry)
+    return names
+
+
+def preview(folder, suffix, prefix):
+    for name in collect_names(folder, suffix):
+        new_name = prefix + name[len(suffix):]
+        if new_name == name:
+            print("skip", name)
+        else:
+            print(name, "->", new_name)
+
+
+if __name__ == "__main__":
+    preview(["notes.txt", "draft.txt", ".hidden.txt"], ".txt", "final-")
+</code></pre>
+
+<p>The function returns a list, so the caller can decide what to do
+with the names. The second function prints the preview and does not
+touch the disk.</p>
+
+<h2>The same task in a shell script</h2>
+<p>The second listing does the same work with shell commands. The
+indentation is two spaces, and the loop body is kept on one line where
+it fits.</p>
+
+<pre><code>#!/bin/sh
+set -eu
+
+folder="$1"
+suffix="$2"
+prefix="$3"
+
+for name in "$folder"/*"$suffix"
+do
+  base=$(basename "$name")
+  case "$base" in
+    .*) continue ;;
+  esac
+  new="$prefix${base%"$suffix"}"
+  if [ "$new" != "$base" ]
+  then
+    printf '%s -> %s\n' "$base" "$new"
+  fi
+done
+</code></pre>
+
+<p>The script stops at the first error because of the option that is
+set on the second line. Without it a missing folder would produce an
+empty loop and no message.</p>
+
+<h2>A configuration file</h2>
+<p>The third listing is a configuration file. Its indentation carries
+meaning: a key that is written four spaces deeper belongs to the
+section above it.</p>
+
+<pre><code>project:
+    name: rename-tool
+    version: 1.4.0
+    maintainer: team
+
+paths:
+    source: ./src
+    target: ./out
+    temporary: ./tmp
+
+rules:
+    - match: ".txt"
+      prefix: "final-"
+    - match: ".md"
+      prefix: "doc-"
+    - match: ".log"
+      prefix: "old-"
+
+limits:
+    maximum_length: 120
+    keep_extension: true
+</code></pre>
+
+<p>The file is read from top to bottom, and a later section overrides
+an earlier one. That is why the limits section is at the end: it is
+the place where a project puts the values that must win.</p>
+
+<h2>What the result has to keep</h2>
+<p>Every line of the four listings has to arrive in the result
+unchanged. The leading spaces are part of the code, and so are the
+blank lines inside the blocks.</p>
+
+<p>The result wraps each block in a fence, so a reader can copy the
+code without losing the indentation. The text before and after a block
+stays a normal paragraph.</p>
+
+<p>Nothing inside the blocks is escaped, because code is not prose.
+The only thing the converter adds is the fence itself.</p>
+<h2>A small program that renames files</h2>
+<p>The fourth listing is a complete program. It is longer than the
+others, and it shows a block whose lines are indented in three
+different ways.</p>
+
+<pre><code>package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type rule struct {
+	suffix string
+	prefix string
+}
+
+func (r rule) apply(name string) (string, bool) {
+	if !strings.HasSuffix(name, r.suffix) {
+		return name, false
+	}
+	base := strings.TrimSuffix(name, r.suffix)
+	return r.prefix + base + r.suffix, true
+}
+
+func main() {
+	rules := []rule{
+		{suffix: ".txt", prefix: "final-"},
+		{suffix: ".md", prefix: "doc-"},
+	}
+
+	folder := "."
+	if len(os.Args) > 1 {
+		folder = os.Args[1]
+	}
+
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		fmt.Println("cannot read folder:", err)
+		return
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		for _, r := range rules {
+			if newName, ok := r.apply(name); ok {
+				fmt.Println(filepath.Join(folder, name), "->", newName)
+				break
+			}
+		}
+	}
+}
+</code></pre>
+
+<p>The listing uses tabs for the indentation of the function bodies, and
+spaces inside the composite literals. Both kinds of whitespace are part
+of the code and both have to survive the conversion.</p>
+
+<p>The program never renames anything. It prints the pairs of names, so
+the listing can be read as an example without running it.</p>
+
+<h2>How the blocks differ</h2>
+<p>The four listings differ in language, in length and in the kind of
+whitespace they use. What they have in common is that every line
+inside them is literal text.</p>
+
+<p>The result wraps each block in a fence and leaves the lines alone.
+The paragraphs between the blocks describe what the reader sees, and
+they are converted like any other paragraph.</p>
+
+<p>A converter that reindented a code block would break the program in
+the listing, and a converter that dropped a blank line would change
+the shape of the code. Neither happens here.</p>
+</div>
+</body>
+</html>

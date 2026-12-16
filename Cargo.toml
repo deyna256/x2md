@@ -13,10 +13,11 @@ repository = "https://github.com/deyna256/x2md"
 name = "x2md"
 version.workspace = true
 edition.workspace = true
+build = "e2e/build.rs"
 license.workspace = true
 description = "Convert documents and ebooks to Markdown"
 repository.workspace = true
-include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/e2e/**", "/docs/*.md", "/assets/*.svg", "/README.md", "/CONTRIBUTING.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+include = ["/src/**/*.rs", "/examples/*", "/tests/*.rs", "/tests/fixtures/**", "/e2e/**", "!/e2e/fixtures/**/actual.md", "/docs/*.md", "/assets/*.svg", "/README.md", "/CONTRIBUTING.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [[test]]
 name = "e2e"

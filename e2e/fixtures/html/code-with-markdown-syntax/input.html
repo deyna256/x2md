@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown syntax inside code blocks</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+pre {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  background: #f4f4f0;
+  overflow-x: auto;
+}
+code { font-family: "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Markdown syntax inside code blocks</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that a code block which contains Markdown syntax is copied
+literally, so that a heading marker, a list marker and a fence stay
+text instead of becoming structure.</p>
+
+<p>The listings below are written by hand for this sample. They show
+what a page looks like when a document about Markdown is itself
+converted, and they are the kind of content that breaks a converter
+which escapes too much or too little.</p>
+
+<h2>A document inside a block</h2>
+<p>The first listing is a small Markdown document. Every line of it
+would become structure if it were outside the block, and every line
+has to stay text inside it.</p>
+
+<pre><code># Release notes for the tool
+
+The tool renames files in bulk.
+
+* It reads a directory.
+* It builds the new names.
+* It shows a preview.
+
+See [the manual](https://example.org/manual) for the details.
+
+| Option | Meaning |
+| - | - |
+| prefix | text added in front |
+| suffix | text added at the end |
+</code></pre>
+
+<p>The table inside the block is a table only for a reader who reads
+the block as Markdown. In the result it is four lines of text, and the
+vertical bars are ordinary characters.</p>
+
+<h2>A fence inside a block</h2>
+<p>The second listing contains a fenced block of its own. The outer
+fence has to be longer than the inner one, otherwise the inner fence
+would close the block early.</p>
+
+<pre><code>Here is a short document with a fenced block:
+
+```text
+This text is inside the inner fence.
+```
+
+The outer block continues after the inner one.
+</code></pre>
+
+<p>The converter chooses the length of the outer fence from the content
+of the block. Nothing else about the block changes: the lines keep
+their order, and the inner fence keeps its three backticks.</p>
+
+<h2>Tags as text</h2>
+<p>The third listing contains markup that is written as text. In the
+source page the angle brackets are written as entities, so the browser
+shows the characters instead of building elements.</p>
+
+<pre><code>&lt;div class="note"&gt;
+  &lt;p&gt;This paragraph is text inside a code block.&lt;/p&gt;
+  &lt;ul&gt;
+    &lt;li&gt;It is not a list.&lt;/li&gt;
+  &lt;/ul&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+  var marker = "this is text, not a script";
+&lt;/script&gt;
+</code></pre>
+
+<p>The result shows the angle brackets as characters. A converter that
+dropped them would lose the most important part of the listing, and a
+converter that turned them into elements would lose the indentation
+around them.</p>
+
+<h2>Characters that matter</h2>
+<p>Three kinds of characters appear in the listings: the hash sign at
+the start of a line, the asterisk at the start of a list item, and the
+backtick in a fence. None of them is special inside a code block.</p>
+
+<p>The same is true for the vertical bar and the square brackets of a
+link. They are written here on purpose, so that a converter which
+escapes them inside a block is caught by this page.</p>
+
+<h2>What the result has to keep</h2>
+<p>The result contains the three blocks with their lines in the same
+order, with the same indentation and with the same characters. The
+fence around the second block is longer than the fence around the other
+two, because its content needs it.</p>
+
+<p>The paragraphs between the blocks stay paragraphs. Nothing from
+inside a block leaks into the text around it, and nothing from the
+text around a block leaks into it.</p>
+<h2>A larger document inside a block</h2>
+<p>The fourth listing is a longer Markdown document. It contains every
+marker that a converter could mistake for structure, in one place.</p>
+
+<pre><code># Notes about the archive
+
+The archive is built from the sources in this folder.
+
+## What is inside
+
+* The sources of the tool.
+* The fixtures used by the tests.
+* The documentation of the format.
+
+## What is not inside
+
+* Build output.
+* Temporary files.
+* Local configuration.
+
+### Links
+
+See [the manual](https://example.org/manual) and
+[the changelog](https://example.org/changelog) for details.
+
+### A table
+
+| Column | Meaning |
+| - | - |
+| name | the name of the item |
+| size | the size in bytes |
+
+### A fence
+
+```text
+The inner fence is part of the text.
+```
+
+### A rule and a quotation
+
+---
+
+> The archive is built from the sources in this folder.
+</code></pre>
+
+<p>The listing shows that the markers do not depend on the size of the
+block. A longer document with the same markers behaves exactly like
+the short one.</p>
+
+<h2>Characters that are not markers</h2>
+<p>Not every special character is a marker. A plus sign, a dash inside
+a word and a colon at the end of a line are ordinary characters, and
+the listings contain them as well.</p>
+
+<p>The distinction matters, because a converter that escapes too much
+would fill the result with backslashes that nobody asked for. Inside a
+code block nothing is escaped, and nothing is added.</p>
+
+<h2>What the result has to keep</h2>
+<p>The result contains four blocks. Two of them are wrapped in a fence
+of three backticks, and the two whose content contains a fence of three
+backticks are wrapped in a longer fence.</p>
+
+<p>The lines inside the blocks keep their order, their indentation and
+their characters. The paragraphs around the blocks stay
+paragraphs.</p>
+
+<p>A reader who copies a block out of the result gets exactly the text
+that was written in the source page, which is the whole purpose of a
+code block.</p>
+
+<p>The last word of the page belongs to the block, not to the
+converter.</p>
+</div>
+</body>
+</html>

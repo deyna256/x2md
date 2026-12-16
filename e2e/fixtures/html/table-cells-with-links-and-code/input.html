@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ячейки таблицы со ссылками и кодом</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; margin-top: 2rem; }
+p { margin: 0 0 0.9rem; }
+table {
+  border-collapse: collapse;
+  margin: 0 0 1.2rem;
+  width: 100%;
+}
+th, td {
+  border: 1px solid #d0d0c8;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+th { background: #f0f0ea; }
+code { font-family: "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Ячейки таблицы со ссылками и кодом</h1>
+<p>Эта страница — образец для сквозных проверок конвертера. Она
+проверяет, что ячейки таблицы, в которых лежат ссылки и встроенный
+код, сохраняют и подпись ссылки, и адрес, и оформление кода.</p>
+
+<p>Таблицы ниже описывают вымышленный набор инструментов для работы
+с документами. Адреса ведут на зарезервированный домен, названия
+команд придуманы для примера, персональных данных на странице
+нет.</p>
+
+<h2>Команды и справка</h2>
+<p>Первая таблица связывает задачу, страницу справки и команду. В
+каждой строке ровно три ячейки, и ни одна из них не пустая.</p>
+
+<table>
+<thead>
+<tr><th>Задача</th><th>Справка</th><th>Команда</th></tr>
+</thead>
+<tbody>
+<tr><td>Состояние рабочего дерева</td><td><a href="https://example.org/docs/status">описание</a></td><td><code>git status</code></td></tr>
+<tr><td>История коммитов</td><td><a href="https://example.org/docs/log">описание</a></td><td><code>git log --oneline</code></td></tr>
+<tr><td>Разница между ревизиями</td><td><a href="https://example.org/docs/diff">описание</a></td><td><code>git diff</code></td></tr>
+<tr><td>Создание ветки</td><td><a href="https://example.org/docs/branch">описание</a></td><td><code>git branch feature</code></td></tr>
+<tr><td>Переход на ветку</td><td><a href="https://example.org/docs/switch">описание</a></td><td><code>git switch feature</code></td></tr>
+<tr><td>Сборка проекта</td><td><a href="https://example.org/docs/build">описание</a></td><td><code>cargo build</code></td></tr>
+<tr><td>Сборка с оптимизацией</td><td><a href="https://example.org/docs/release">описание</a></td><td><code>cargo build --release</code></td></tr>
+<tr><td>Запуск проверок</td><td><a href="https://example.org/docs/test">описание</a></td><td><code>cargo test --locked</code></td></tr>
+<tr><td>Форматирование кода</td><td><a href="https://example.org/docs/fmt">описание</a></td><td><code>cargo fmt</code></td></tr>
+<tr><td>Статический анализ</td><td><a href="https://example.org/docs/clippy">описание</a></td><td><code>cargo clippy</code></td></tr>
+<tr><td>Список файлов</td><td><a href="https://example.org/docs/list">описание</a></td><td><code>ls -la</code></td></tr>
+<tr><td>Подсчёт строк</td><td><a href="https://example.org/docs/count">описание</a></td><td><code>wc -l input.html</code></td></tr>
+</tbody>
+</table>
+
+<p>Ссылка в средней ячейке ведёт на страницу справки, а команда в
+правой ячейке записана как код. В результате обе ячейки сохраняют
+своё содержимое, а строка таблицы остаётся одной строкой.</p>
+
+<h2>Файлы проекта</h2>
+<p>Вторая таблица описывает файлы проекта. В первой ячейке стоит
+имя файла, во второй — ссылка на пример, в третьей — команда,
+которая этот файл открывает.</p>
+
+<table>
+<thead>
+<tr><th>Файл</th><th>Пример</th><th>Команда</th></tr>
+</thead>
+<tbody>
+<tr><td>input.html</td><td><a href="https://example.org/examples/input">пример</a></td><td><code>cat input.html</code></td></tr>
+<tr><td>expected.md</td><td><a href="https://example.org/examples/expected">пример</a></td><td><code>cat expected.md</code></td></tr>
+<tr><td>README.md</td><td><a href="https://example.org/examples/readme">пример</a></td><td><code>cat README.md</code></td></tr>
+<tr><td>config.toml</td><td><a href="https://example.org/examples/config">пример</a></td><td><code>nano config.toml</code></td></tr>
+<tr><td>notes.txt</td><td><a href="https://example.org/examples/notes">пример</a></td><td><code>less notes.txt</code></td></tr>
+<tr><td>report.md</td><td><a href="https://example.org/examples/report">пример</a></td><td><code>less report.md</code></td></tr>
+<tr><td>archive.tar.gz</td><td><a href="https://example.org/examples/archive">пример</a></td><td><code>tar -tzf archive.tar.gz</code></td></tr>
+<tr><td>backup</td><td><a href="https://example.org/examples/backup">пример</a></td><td><code>du -sh backup</code></td></tr>
+</tbody>
+</table>
+
+<p>Имена файлов в первой ячейке записаны обычным текстом, а не
+кодом. Так сделано намеренно: образец проверяет, что ячейка с
+кодом и ячейка с обычным текстом выглядят в результате
+по-разному.</p>
+
+<h2>Что должен показать результат</h2>
+<p>В результате у каждой таблицы есть строка заголовка, строка
+разделителя и строки данных. Содержимое ячеек не меняется: ссылка
+остаётся ссылкой, код остаётся кодом, обычный текст остаётся
+обычным текстом.</p>
+
+<p>Порядок строк и порядок ячеек в строке сохраняются. Таблица
+остаётся компактной: конвертер не дополняет ячейки пробелами до
+самой длинной.</p>
+
+<p>Адреса ссылок в ячейках не загружаются и не изменяются. Они
+записаны в исходной странице и попадают в результат в том же
+виде.</p>
+<h2>Параметры и справка</h2>
+<p>Третья таблица связывает параметр, страницу справки и пример
+значения. В каждой строке три ячейки.</p>
+
+<table>
+<thead>
+<tr><th>Параметр</th><th>Справка</th><th>Пример</th></tr>
+</thead>
+<tbody>
+<tr><td>Входной каталог</td><td><a href="https://example.org/docs/option-input">описание</a></td><td><code>./src</code></td></tr>
+<tr><td>Выходной каталог</td><td><a href="https://example.org/docs/option-output">описание</a></td><td><code>./out</code></td></tr>
+<tr><td>Временный каталог</td><td><a href="https://example.org/docs/option-temp">описание</a></td><td><code>./tmp</code></td></tr>
+<tr><td>Файл журнала</td><td><a href="https://example.org/docs/option-log">описание</a></td><td><code>./work.log</code></td></tr>
+<tr><td>Уровень журнала</td><td><a href="https://example.org/docs/option-level">описание</a></td><td><code>info</code></td></tr>
+<tr><td>Кодировка</td><td><a href="https://example.org/docs/option-encoding">описание</a></td><td><code>utf-8</code></td></tr>
+<tr><td>Формат результата</td><td><a href="https://example.org/docs/option-format">описание</a></td><td><code>markdown</code></td></tr>
+<tr><td>Перезапись файлов</td><td><a href="https://example.org/docs/option-overwrite">описание</a></td><td><code>no</code></td></tr>
+<tr><td>Число повторов</td><td><a href="https://example.org/docs/option-retries">описание</a></td><td><code>2</code></td></tr>
+<tr><td>Тайм-аут</td><td><a href="https://example.org/docs/option-timeout">описание</a></td><td><code>30s</code></td></tr>
+<tr><td>Параллельные задачи</td><td><a href="https://example.org/docs/option-jobs">описание</a></td><td><code>4</code></td></tr>
+<tr><td>Пропуск скрытых файлов</td><td><a href="https://example.org/docs/option-hidden">описание</a></td><td><code>yes</code></td></tr>
+</tbody>
+</table>
+
+<p>Четвёртая таблица описывает проверки, которые выполняются после
+конвертации. В первой ячейке — название проверки, во второй —
+ссылка на её описание, в третьей — команда запуска.</p>
+
+<table>
+<thead>
+<tr><th>Проверка</th><th>Описание</th><th>Команда</th></tr>
+</thead>
+<tbody>
+<tr><td>Наличие результата</td><td><a href="https://example.org/checks/output">описание</a></td><td><code>ls -l out</code></td></tr>
+<tr><td>Кодировка результата</td><td><a href="https://example.org/checks/encoding">описание</a></td><td><code>file out/result.md</code></td></tr>
+<tr><td>Пустые строки</td><td><a href="https://example.org/checks/blank-lines">описание</a></td><td><code>grep -c "^$" out/result.md</code></td></tr>
+<tr><td>Заголовки</td><td><a href="https://example.org/checks/headings">описание</a></td><td><code>grep -c "^#" out/result.md</code></td></tr>
+<tr><td>Списки</td><td><a href="https://example.org/checks/lists">описание</a></td><td><code>grep -c "^\\*" out/result.md</code></td></tr>
+<tr><td>Таблицы</td><td><a href="https://example.org/checks/tables">описание</a></td><td><code>grep -c "^|" out/result.md</code></td></tr>
+<tr><td>Ссылки</td><td><a href="https://example.org/checks/links">описание</a></td><td><code>grep -c "](" out/result.md</code></td></tr>
+<tr><td>Блоки кода</td><td><a href="https://example.org/checks/code">описание</a></td><td><code>grep -c fence out/result.md</code></td></tr>
+<tr><td>Конец файла</td><td><a href="https://example.org/checks/tail">описание</a></td><td><code>tail -c 1 out/result.md</code></td></tr>
+<tr><td>Размер результата</td><td><a href="https://example.org/checks/size">описание</a></td><td><code>du -h out/result.md</code></td></tr>
+</tbody>
+</table>
+
+<p>В четвёртой таблице в ячейках с кодом встречаются символы, которые
+в обычном тексте пришлось бы экранировать. Внутри кода они остаются
+без изменений, и это ещё одна причина держать команды в отдельной
+ячейке.</p>
+<h2>Форматы и команды</h2>
+<p>Пятая таблица связывает формат файла, страницу с его описанием и
+команду, которая этот формат читает.</p>
+
+<table>
+<thead>
+<tr><th>Формат</th><th>Описание</th><th>Команда</th></tr>
+</thead>
+<tbody>
+<tr><td>Текст</td><td><a href="https://example.org/formats/text">описание</a></td><td><code>cat file.txt</code></td></tr>
+<tr><td>Markdown</td><td><a href="https://example.org/formats/markdown">описание</a></td><td><code>cat file.md</code></td></tr>
+<tr><td>HTML</td><td><a href="https://example.org/formats/html">описание</a></td><td><code>cat file.html</code></td></tr>
+<tr><td>CSV</td><td><a href="https://example.org/formats/csv">описание</a></td><td><code>column -t -s, file.csv</code></td></tr>
+<tr><td>TSV</td><td><a href="https://example.org/formats/tsv">описание</a></td><td><code>column -t -s"\t" file.tsv</code></td></tr>
+<tr><td>Архив</td><td><a href="https://example.org/formats/archive">описание</a></td><td><code>tar -tzf file.tar.gz</code></td></tr>
+<tr><td>Журнал</td><td><a href="https://example.org/formats/log">описание</a></td><td><code>tail -n 50 file.log</code></td></tr>
+<tr><td>Конфигурация</td><td><a href="https://example.org/formats/config">описание</a></td><td><code>nano config.toml</code></td></tr>
+<tr><td>Сценарий</td><td><a href="https://example.org/formats/script">описание</a></td><td><code>sh run.sh</code></td></tr>
+<tr><td>Резервная копия</td><td><a href="https://example.org/formats/backup">описание</a></td><td><code>cp -r backup restore</code></td></tr>
+</tbody>
+</table>
+
+<p>В пятой таблице в ячейках с кодом встречаются кавычки и обратные
+слэши. Внутри кода они остаются без изменений, поэтому команда
+остаётся готовой к копированию.</p>
+<h2>Журнал и его команды</h2>
+<p>Шестая таблица связывает запись журнала, страницу с описанием и
+команду, которая эту запись показывает.</p>
+
+<table>
+<thead>
+<tr><th>Запись</th><th>Описание</th><th>Команда</th></tr>
+</thead>
+<tbody>
+<tr><td>Начало сборки</td><td><a href="https://example.org/log/start">описание</a></td><td><code>grep "start" work.log</code></td></tr>
+<tr><td>Конец сборки</td><td><a href="https://example.org/log/end">описание</a></td><td><code>grep "end" work.log</code></td></tr>
+<tr><td>Предупреждение</td><td><a href="https://example.org/log/warning">описание</a></td><td><code>grep "warn" work.log</code></td></tr>
+<tr><td>Ошибка</td><td><a href="https://example.org/log/error">описание</a></td><td><code>grep "error" work.log</code></td></tr>
+<tr><td>Резервная копия</td><td><a href="https://example.org/log/backup">описание</a></td><td><code>grep "backup" work.log</code></td></tr>
+<tr><td>Очистка</td><td><a href="https://example.org/log/clean">описание</a></td><td><code>grep "clean" work.log</code></td></tr>
+<tr><td>Публикация</td><td><a href="https://example.org/log/publish">описание</a></td><td><code>grep "publish" work.log</code></td></tr>
+<tr><td>Откат</td><td><a href="https://example.org/log/rollback">описание</a></td><td><code>grep "rollback" work.log</code></td></tr>
+</tbody>
+</table>
+
+<p>Шестая таблица закрывает страницу. В ней, как и в остальных,
+ссылка и код стоят в разных ячейках.</p>
+</div>
+</body>
+</html>

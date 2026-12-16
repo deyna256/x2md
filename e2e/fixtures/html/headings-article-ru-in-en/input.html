@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes on Russian typography</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1, h2, h3 {
+  line-height: 1.25;
+  font-weight: 600;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.5rem; margin-top: 2.4rem; }
+h3 { font-size: 1.2rem; margin-top: 1.6rem; }
+p { margin: 0 0 1rem; }
+ul { margin: 0 0 1rem 1.2rem; }
+.lead { color: #444; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Notes on Russian typography</h1>
+<p class="lead">This page is a sample for end-to-end converter checks. It checks that the translated article
+maintains the hierarchy of headings from the first to the third level, and the paragraphs
+below them appear in the result in the same order and without distortion.</p>
+
+<p>Typography is a set of small rules that make text easier to read. These rules do not argue
+about the meaning: they only talk about how to place spaces, quotes and dashes so that the
+eye does not stumble out of the blue.</p>
+
+<p>Below are notes about four things that are most often found in Russian text: quotation
+marks, dashes, the letter е and non-breaking spaces. Each note is short because the rules
+are simple.</p>
+
+<h2>Quotes</h2>
+<p>In Russian text, the main quotation marks are guillemets (« »). They open and close in
+different directions, and therefore cannot be confused with an apostrophe or quotation marks
+from English text.</p>
+
+<p>If more quotation marks are needed inside the guillemets (« »), low-high quotes („ “) are placed. For
+example: “He said “hi” and left.” The second level of quotation marks is required, otherwise
+it is difficult for the reader to understand where direct speech ends.</p>
+
+<p>Quotes are not needed in code or file names. The folder name is written as it is, without
+guillemets (« »), because the quotation marks there would be part of the name, and not a
+text design.</p>
+
+<h3>Most common mistakes</h3>
+<p>The most common mistake is English quotation marks in Russian text. They look the same at
+the beginning and at the end, and the reader has to count them to figure out where the quote
+opens.</p>
+
+<p>The second mistake is the quotation marks around a word that already has its meaning. If the
+word is already at the beginning of the sentence or indented, quotation marks only get in
+the way.</p>
+
+<h2>Dash and hyphen</h2>
+<p>A dash is a character that is separated by spaces on both sides. A hyphen is a short
+character that is not separated by spaces and serves only to connect parts of a word: “in
+Russian,” “because of,” “someone.”</p>
+
+<p>A dash is placed between the subject and the predicate when there is no verb between them:
+“A dash is a pause sign.” It also separates the introductory construction: “It would seem
+that everything is simple - but it is not.”</p>
+
+<p>In lists, a dash is placed at the beginning of a line if the list is created manually. In
+automatic lists, dashes are not needed: there is a marker that is placed by the program.</p>
+
+<h3>Em dash and en dash</h3>
+<p>In Russian text, an em dash is usually used. The en dash remains for numeric ranges: “pages
+10–15”, “years 1990–1995”. There are no spaces in such places.</p>
+
+<p>If you don't have the required symbol at hand, it is better to use a hyphen with spaces than
+to leave the text without a symbol. But in a finished publication such a compromise is
+unacceptable: the text must be proofread.</p>
+
+<h2>Letter e</h2>
+<p>The letter e is a separate letter of the alphabet, and not a decoration above the letter e.
+The words “flight”, “tree”, “volume”, “reception” without it are read differently, and
+sometimes are understood differently: “everything” and “everything” are different words.</p>
+
+<p>In the text that is being prepared for publication, e is placed wherever it appears. An
+exception is made only for surnames and names, where traditionally they are written e, and
+for texts that, for technical reasons, cannot contain this sign.</p>
+
+<p>When converting documents, the letter ё is often lost: old encodings do not contain it, and
+automatic replacement does not always work. Therefore, its presence in the result is a
+simple and reliable sign that the text arrived without distortion.</p>
+
+<h3>How to check text on ё</h3>
+<p>The easiest way is to look for words in the text where the letter e is stressed. If there
+are a lot of such words, but there are none of them, the text is either intentionally
+depleted or has lost its sign during recoding.</p>
+
+<p>The second way is to check the text with the original source. If there is an e in the
+original source, but as a result it is not there, it means that the conversion was lossy,
+and this is a reason to figure out at what step the sign disappeared.</p>
+
+<h2>Non-breaking spaces</h2>
+<p>A non-breaking space is placed where a line break would be an error: after a preposition,
+before a number with a unit of measurement, between initials and surname. It is not visible
+in the text, but holds the words together.</p>
+
+<p>Too many non-breaking spaces are no less harmful than their absence: the line stops wrapping
+and empty spaces appear on the screen. The rule is simple - place them only where transfer
+is truly unacceptable.</p>
+
+<ul>
+<li>After short prepositions and conjunctions: “in the house”, “and sound”.</li>
+<li>Before the number with the unit of measurement: “5 kg”, “20 pages”.</li>
+<li>Between the initials and surname in the signature.</li>
+<li>In abbreviations that cannot be broken: “and so on.”</li>
+</ul>
+
+<p>These four notes do not exhaust typography, but cover cases that occur in any text. The rest
+is a matter of attentiveness and the habit of proofreading the result before publication.</p>
+
+<h2>Proofreading</h2>
+<p>Proofreading is the final pass through a text that is done by a person, not a program. The
+program catches extra spaces and missing quotes, but does not catch semantic errors and poor
+word order.</p>
+
+<p>It’s better to read out loud: this way you can hear repetitions, long periods and places
+where the text stumbles. If a phrase has to be reread twice, it needs to be rewritten and
+not left to the reader.</p>
+
+<p>Proofreading is done after the text has been collected in its entirety. Editing individual
+paragraphs as you write produces smooth text that falls apart when assembled into a
+document.</p>
+
+<h3>What do they check first?</h3>
+<p>They check quotes and dashes first, because they break most often and are immediately
+noticeable. Then there are spaces around punctuation marks and non-breaking spaces in
+numbers.</p>
+
+<p>After this, read the text for repetitions. A word that appears in neighboring sentences is
+replaced or removed from one of the sentences.</p>
+
+<h3>What is the last thing to check?</h3>
+<p>Lastly, the letter ё and abbreviations are checked. These errors are not visible during a
+quick reading, but they are the ones that betray negligence when the text is published.</p>
+
+<p>It is useful to compare the result with the original source line by line. This way, not only
+lost characters are found, but also missing paragraphs, which is much more important.</p>
+
+<h2>Text and conversion</h2>
+<p>When converting a document to another format, typography suffers first. Quotation marks
+become straight lines, dashes become hyphens, and non-breaking spaces disappear.</p>
+
+<p>Therefore, the conversion result is always read again, even if the original text has been
+read. The tool does not know which characters are important to the author, and replaces them
+with those that are easier to process.</p>
+
+<h2>Lists and enumerations</h2>
+<p>In lists, typography is no less visible than in paragraphs. A clause begins with a small
+letter if it continues a sentence, and with a capital letter if it is independent. You
+cannot mix both rules in one list.</p>
+
+<p>Punctuation is placed at the end of a clause only when clauses end with a period. If the
+items are short and without a period, then the entire list looks easier.</p>
+
+<h3>Numbering</h3>
+<p>A numbered list reads like an order of actions, while a bulleted list reads like a set of
+equal things. Numbering is appropriate where order changes meaning: in instructions, in
+recipes, in installation steps.</p>
+
+<p>If the order is not important, numbering only gets in the way: the reader begins to look for
+a connection between neighboring points that does not exist.</p>
+
+<h3>Nested Lists</h3>
+<p>A nested list is a sign that the material should be divided into sections. One level of
+nesting is acceptable, two is already a reason to think about the structure of the document.</p>
+
+<p>Each nesting level should differ from the neighboring one not only in indentation, but also
+in wording: the level heading speaks about the topic, and the paragraph speaks about a
+specific subject.</p>
+</div>
+</body>
+</html>

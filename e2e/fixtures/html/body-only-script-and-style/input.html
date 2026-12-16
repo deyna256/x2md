@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Body with script and style only</title>
+<style>
+/* ONLY-STYLE-MARKER-7C1D9B */
+:root {
+  --page-width: 44rem;
+  --text-color: #202020;
+  --page-background: #fdfdfb;
+  --link-color: #1a4f8a;
+  --border-color: #d0d0c8;
+}
+body {
+  margin: 0 auto;
+  max-width: var(--page-width);
+  padding: 2rem 1rem;
+  color: var(--text-color);
+  background: var(--page-background);
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+}
+header {
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 2rem;
+}
+h1 {
+  font-size: 1.9rem;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 1.4rem;
+  margin-top: 2rem;
+}
+p {
+  margin: 0 0 0.9rem;
+}
+a {
+  color: var(--link-color);
+}
+a:hover {
+  text-decoration: none;
+}
+.panel {
+  border: 1px solid var(--border-color);
+  padding: 0.8rem 1rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.hidden {
+  display: none;
+}
+</style>
+<script>
+// ONLY-SCRIPT-HEAD-MARKER-7C1D9B
+var settings = {
+  theme: "light",
+  density: "comfortable",
+  sidebar: false
+};
+function applySettings() {
+  var root = document.documentElement;
+  root.setAttribute("data-theme", settings.theme);
+  root.setAttribute("data-density", settings.density);
+  return settings;
+}
+</script>
+</head>
+<body>
+<script>
+// ONLY-SCRIPT-MARKER-7C1D9B
+var nothing = true;
+var counters = {
+  opened: 0,
+  closed: 0,
+  errors: 0
+};
+function open() {
+  counters.opened += 1;
+  return counters.opened;
+}
+function close() {
+  counters.closed += 1;
+  return counters.closed;
+}
+function fail(reason) {
+  counters.errors += 1;
+  return { ok: false, reason: reason, errors: counters.errors };
+}
+function report() {
+  return {
+    opened: counters.opened,
+    closed: counters.closed,
+    errors: counters.errors,
+    balanced: counters.opened === counters.closed
+  };
+}
+function reset() {
+  counters.opened = 0;
+  counters.closed = 0;
+  counters.errors = 0;
+  return report();
+}
+var queue = [];
+function push(item) {
+  queue.push(item);
+  return queue.length;
+}
+function pop() {
+  if (queue.length === 0) {
+    return fail("queue is empty");
+  }
+  return queue.pop();
+}
+function drain() {
+  var items = [];
+  while (queue.length > 0) {
+    items.push(pop());
+  }
+  return items;
+}
+function checksum(text) {
+  var sum = 0;
+  for (var i = 0; i < text.length; i += 1) {
+    sum = (sum * 31 + text.charCodeAt(i)) % 1000003;
+  }
+  return sum;
+}
+function pad(value, width) {
+  var text = String(value);
+  while (text.length < width) {
+    text = "0" + text;
+  }
+  return text;
+}
+function formatCounter(value) {
+  return pad(value, 4);
+}
+</script>
+<style>
+/* ONLY-BODY-STYLE-MARKER-7C1D9B */
+p {
+  margin: 0 0 1rem;
+}
+.lead {
+  font-size: 1.05rem;
+  color: #333;
+}
+.muted {
+  color: #666;
+}
+.card {
+  border: 1px solid #d0d0c8;
+  border-radius: 4px;
+  padding: 0.8rem 1rem;
+  margin-bottom: 1rem;
+}
+.card h3 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+.card p:last-child {
+  margin-bottom: 0;
+}
+.table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.table th,
+.table td {
+  border: 1px solid #d0d0c8;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+}
+.table th {
+  background: #f0f0ea;
+}
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  background: #eef;
+  font-size: 0.85rem;
+}
+@media print {
+  body {
+    max-width: none;
+    color: #000;
+    background: #fff;
+  }
+  .card {
+    break-inside: avoid;
+  }
+}
+</style>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release notes with multi-paragraph entries</title>
+<style>
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.6;
+  color: #202020;
+  background: #fdfdfb;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.4rem; margin-top: 2rem; }
+p { margin: 0 0 0.8rem; }
+ul, ol { margin: 0 0 1rem 1.2rem; }
+li { margin: 0 0 1rem; }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Release notes with multi-paragraph entries</h1>
+<p>This page is a sample for the HTML end-to-end tests of the converter.
+It checks that a list item which holds more than one paragraph keeps
+all of its paragraphs, with the first one on the marker line and the
+following ones indented under it.</p>
+
+<p>The notes below belong to a fictional tool that renames files in
+bulk. The version numbers, the dates and the behaviour are invented
+for the sample, and no real product is described here.</p>
+
+<h2>Version four</h2>
+<ul>
+<li>
+<p>The preview window now shows the new name before the rename is
+applied.</p>
+<p>Earlier versions wrote the new name only after the files had been
+moved, so a mistake was visible only when it was already done. The
+preview shows the old name, the new name and the rule that produced
+the change, one line per file.</p>
+<p>The preview is read only. It cannot be edited, and it disappears
+when the rule set is closed.</p>
+</li>
+<li>
+<p>Rules can be reordered without rewriting the whole set.</p>
+<p>The order of the rules decides which rule wins when two rules
+produce the same name. Moving a rule up or down changes that decision,
+so the preview has to be refreshed after every move.</p>
+<p>Rules that were moved keep their own settings. Nothing else about
+them changes.</p>
+</li>
+<li>
+<p>Names that would collide are reported instead of being silently
+skipped.</p>
+<p>A collision happens when two files would receive the same name in
+the same directory. Earlier versions kept the first file and skipped
+the second one without a message, which made the result look
+complete.</p>
+<p>The report lists every collision with both source names and the
+name they would have received.</p>
+</li>
+<li>
+<p>The command line accepts a file with rules.</p>
+<p>The file uses the same syntax as the window, one rule per line,
+with comments starting with a semicolon. Empty lines are ignored, and
+a rule that cannot be parsed stops the run before any file is
+touched.</p>
+<p>The file is read once at the start of the run. Editing it while the
+run is in progress has no effect.</p>
+</li>
+</ul>
+
+<h2>Version three</h2>
+<ul>
+<li>
+<p>Undo restores the previous names of the last run.</p>
+<p>The tool writes a small journal before it moves the first file. The
+journal holds the old name and the new name of every file, and it is
+kept until the next run replaces it.</p>
+<p>Undo reads that journal, so it can only revert the most recent run.
+Older runs are not recoverable from the tool itself.</p>
+</li>
+<li>
+<p>Hidden files are handled like any other file.</p>
+<p>A name that starts with a dot is no longer skipped by the default
+rule set. A rule that should skip such files has to say so, which
+makes the behaviour visible instead of implicit.</p>
+</li>
+<li>
+<p>Long names are cut at a word boundary.</p>
+<p>When a rule produces a name that is longer than the limit of the
+file system, the name is shortened at the last space that fits. The
+extension is always kept, so a file stays openable in the program
+that made it.</p>
+<p>If the shortened name still collides with another file, the
+collision report of version four is used. In version three such a
+file was skipped.</p>
+</li>
+</ul>
+
+<h2>Upgrade steps</h2>
+<ol>
+<li>
+<p>Read the notes for the version you are moving from.</p>
+<p>The notes of one version describe the changes relative to the
+version before it. Reading only the latest notes hides the changes of
+every version in between, and those are the ones that usually
+matter.</p>
+</li>
+<li>
+<p>Run the tool once in preview mode on a copy of the folder.</p>
+<p>A preview run never touches the files, so it is safe to repeat. It
+shows the same report a real run would produce, including the
+collisions.</p>
+<p>Keep the copy until the real run has been checked. A copy is the
+only backup that does not depend on the tool itself.</p>
+</li>
+<li>
+<p>Apply the run and keep the journal.</p>
+<p>The journal is the only way back. Do not delete it until the new
+names have been used and checked in the programs that open the
+files.</p>
+</li>
+<li>
+<p>Report anything that looks wrong in the notes.</p>
+<p>A note that describes behaviour the tool does not have is a bug in
+the notes, and it is worth reporting even when the tool itself works
+as intended.</p>
+</li>
+</ol>
+
+<p>Every entry above is written in the same shape on purpose: a short
+first paragraph that fits on the marker line, then the details. That
+shape is what the converter has to preserve, and it is also the shape
+that makes the list readable without expanding anything.</p>
+
+<p>Entries that need more than three paragraphs are a sign that the
+change is too large for one item. In that case the entry is split, or
+the details move into a separate document that the entry links to.</p>
+<h2>Version two</h2>
+<ul>
+<li>
+<p>Rules can be saved under a name and loaded again.</p>
+<p>A named rule set is stored in a text file next to the tool. The
+name of the set is shown in the window title, so a reader can tell
+which set is open without opening the file.</p>
+<p>Loading a set replaces the current rules. The preview is refreshed
+after loading, because the rules that were open before are gone.</p>
+</li>
+<li>
+<p>The tool refuses to rename a file onto itself.</p>
+<p>A rule that produces the same name as the source is a mistake, not
+a request. Earlier versions skipped such files silently, which made
+the result look smaller than the folder really is.</p>
+</li>
+<li>
+<p>Long paths are handled without truncation.</p>
+<p>A path that is longer than the limit of the file system is reported
+as an error, with the full path in the message. The tool does not try
+to shorten a path, because a shortened path points at a file that does
+not exist.</p>
+<p>The report lists long paths separately, so that they can be fixed
+before the next run.</p>
+</li>
+<li>
+<p>Symlinks are left alone.</p>
+<p>A link that points at another file is not renamed, and it is not
+followed. The report mentions every link that was skipped, so the
+reader knows that the folder was not fully processed.</p>
+</li>
+</ul>
+
+<p>Version two is the oldest set of notes on this page that is still
+complete. Older versions were archived, because nobody upgrades from
+them any more.</p>
+<h2>Version one</h2>
+<ul>
+<li>
+<p>The first release renames files in one directory.</p>
+<p>There is no preview and no journal in this version. The tool prints
+the new names and renames the files in the same step, so a mistake is
+visible only afterwards.</p>
+<p>The release notes say so in the first line, because a reader who
+expects a preview will be surprised.</p>
+</li>
+<li>
+<p>Names that would collide are skipped without a message.</p>
+<p>The behaviour is documented here so that a reader who upgrades
+understands why the second version added a report. The skipped file
+stays in place, and nothing is printed about it.</p>
+</li>
+</ul>
+
+<p>The notes of the first version are short, because the tool was
+short. They are kept on this page for the same reason as the others:
+a reader who upgrades from the first version should see every change
+between that version and the current one.</p>
+</div>
+</body>
+</html>
