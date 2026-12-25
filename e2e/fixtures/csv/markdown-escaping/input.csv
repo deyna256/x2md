@@ -1,0 +1,7 @@
+ID,Label,Example
+1,Route,A|B
+2,Path,C:\maps\north
+3,Format,*bold* _draft_ ~~old~~
+4,Command,`git status`
+5,Link,[map](north.html)
+6,Markup,<br> & <b>text</b>
