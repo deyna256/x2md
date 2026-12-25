@@ -19,8 +19,23 @@ fn complex_tables() {
 }
 
 #[test]
+fn cyrillic_cid() {
+    assert_golden("pdf/cyrillic-cid/input.pdf", FileFormat::Pdf);
+}
+
+#[test]
 fn cyrillic_encoding() {
     assert_golden("pdf/cyrillic-encoding/input.pdf", FileFormat::Pdf);
+}
+
+#[test]
+fn cyrillic_latin_collision() {
+    assert_golden("pdf/cyrillic-latin-collision/input.pdf", FileFormat::Pdf);
+}
+
+#[test]
+fn cyrillic_type3() {
+    assert_golden("pdf/cyrillic-type3/input.pdf", FileFormat::Pdf);
 }
 
 #[test]

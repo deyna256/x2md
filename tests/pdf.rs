@@ -40,23 +40,23 @@ fn reports_cyrillic_recovery_only_for_the_conflicting_font() {
             mode,
             ..Ocr::default()
         };
-        for case in ["cyrillic-encoding", "mixed-encoding", "unicode-text"] {
+        for case in ["cyrillic-encoding", "cyrillic-cid"] {
+            let dir = fixtures.join(case);
+            let doc = convert(dir.join("input.pdf"), FileFormat::Pdf, ocr).unwrap();
+            let expected = std::fs::read_to_string(dir.join("expected.md")).unwrap();
+            assert_eq!(doc.markdown, expected, "{case}");
+            assert_eq!(doc.report.backends, ["pdf_oxide"]);
+            assert_eq!(doc.report.warnings.len(), 1);
+            let warning = &doc.report.warnings[0];
+            assert_eq!(warning.code, "pdf_encoding_recovered");
+            assert_eq!(warning.page.unwrap().get(), 1);
+        }
+        for case in ["mixed-encoding", "unicode-text"] {
             let path = fixtures.join(case).join("input.pdf");
             let doc = convert(path, FileFormat::Pdf, ocr).unwrap();
             assert_eq!(doc.report.backends, ["pdf_oxide"]);
-            if case == "cyrillic-encoding" {
-                assert_eq!(
-                    doc.markdown,
-                    include_str!("../e2e/fixtures/pdf/cyrillic-encoding/expected.md")
-                );
-                assert_eq!(doc.report.warnings.len(), 1);
-                let warning = &doc.report.warnings[0];
-                assert_eq!(warning.code, "pdf_encoding_recovered");
-                assert_eq!(warning.page.unwrap().get(), 1);
-            } else {
-                assert!(doc.report.warnings.is_empty(), "{case}");
-                assert!(doc.markdown.contains("Café"));
-            }
+            assert!(doc.report.warnings.is_empty(), "{case}");
+            assert!(doc.markdown.contains("Café"));
         }
     }
 }
