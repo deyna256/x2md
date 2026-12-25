@@ -24,7 +24,8 @@ jobs:
       pull-requests: read
     outputs:
       rust: ${{ inputs.full || steps.filter.outputs.rust == 'true' }}
-      python: ${{ inputs.full || steps.filter.outputs.python == 'true' }}
+      python_tests: ${{ steps.filter.outputs.python_tests == 'true' }}
+      python_wheels: ${{ inputs.full || steps.filter.outputs.python_wheels == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ !inputs.full && github.event_name != 'pull_request' }}
@@ -51,25 +52,33 @@ jobs:
               - '.github/workflows/release.yml'
               - '!e2e/README.md'
               - '!tests/fixtures/**/README.md'
-            python:
+            python_wheels:
               - 'src/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.cargo/**'
               - 'rust-toolchain*'
               - 'bindings/python/**'
-              - 'tests/fixtures/**'
-              - 'e2e/fixtures/**'
               - '.github/workflows/ci.yml'
               - '.github/workflows/python.yml'
               - '.github/workflows/release.yml'
+              - '!bindings/python/**/*.md'
+              - '!bindings/python/tests/**'
+              - '!bindings/python/release_tests.py'
+            python_tests:
+              - 'bindings/python/tests/**'
+              - 'bindings/python/release_tests.py'
+              - 'tests/fixtures/**'
+              - 'e2e/fixtures/**'
               - '!bindings/python/**/*.md'
               - '!tests/fixtures/**/README.md'
 
   python:
     needs: changes
-    if: needs.changes.outputs.python == 'true'
+    if: needs.changes.outputs.python_tests == 'true' || needs.changes.outputs.python_wheels == 'true'
     uses: ./.github/workflows/python.yml
+    with:
+      wheels: ${{ needs.changes.outputs.python_wheels == 'true' }}
 
   check:
     needs: changes
