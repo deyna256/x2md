@@ -50,9 +50,25 @@ Keep commits focused, inspect the staged diff and omit the commit body.
 Install stable Rust, rustfmt, Clippy and `just`. Run `just ci` before submitting
 code changes. [CI](.github/workflows/ci.yml) runs lint and tests on pull requests
 and also builds the release crate on `main`.
-Checks are selected by changed paths: core changes check Rust and Python,
-Python adapter changes check Python, and documentation-only changes skip builds.
-Releases always run all checks.
+
+Documentation-only changes skip builds. Markdown inputs and references under
+`e2e/fixtures/` count as test data.
+
+| Changed files | Rust checks | Python checks |
+| --- | --- | --- |
+| Rust tests, examples or E2E helpers | Yes | None |
+| Shared fixtures in `tests/fixtures/` or `e2e/fixtures/` | Yes | Linux only |
+| Python tests, including `release_tests.py` | No | Linux only |
+| Rust core, root `Cargo.toml`, `Cargo.lock` or Rust toolchain | Yes | Full |
+| Python adapter code, dependencies or packaging | No | Full |
+
+Both Python modes run `just lint test-release` in `bindings/python/`.
+Linux-only checks then run `just test`. Full checks build the source archive
+and test installed wheels on Linux, macOS and Windows.
+
+CI combines checks for mixed changes. Full Python checks take precedence
+and always run for changes to the CI, Python or release workflows.
+Releases and release previews run all checks.
 
 | Command | Purpose |
 | --- | --- |
