@@ -98,6 +98,25 @@ its fixture layout and reference-review rules. Prefer tests through the public
 API. For regressions, use the smallest shareable input and check the Markdown
 content or structure that broke.
 
+### Test-driven development
+
+1. Write a test for the behavior you expect.
+2. Run it before changing the code. Check that the test ran and failed for
+   the reason you expected.
+3. Make the smallest fix that passes the test. Clean up the code, then run
+   the related tests and [project checks](#checks).
+
+Never skip a test, weaken a check or change the expected output just to pass CI.
+
+### Rust test builds
+
+Cargo builds a separate test binary for each top-level `tests/*.rs` file.
+Keep file-based cases in the shared `e2e` target. Put test-only dependencies
+in `[dev-dependencies]`.
+
+Cargo runs `build.rs` even when building the library without tests.
+Do not use it to find fixtures or generate tests.
+
 ## Pull requests
 
 Use `#<issue_number>: <action>` as the title when linked to an issue, for example
@@ -134,7 +153,19 @@ still need attention. Open a separate issue for work outside the PR's scope.
 - The PR explains changes to the public API or format behavior.
 - Errors say what failed and where, without private document content.
 - New behavior has a test.
-- [Required checks](#checks) pass.
+- The diff against `main` contains only files and changes needed for this PR.
+- [Required checks](#checks) pass unless the [test-only exception](#test-only-prs) applies.
+
+### Test-only PRs
+
+A PR that changes only tests and fixtures may add a failing test for an
+existing bug or an agreed change in behavior. Run it against the unchanged
+converter. In the PR description, list failures already on `main` separately.
+Explain each new failure, link the issue tracking the fix and note any checks
+that stopped early.
+
+This exception does not cover build errors, missing tools, unexpected skips
+or regressions. Repository merge rules still apply.
 
 ## Releases
 

@@ -21,14 +21,14 @@ e2e/
   pdf.rs                        # named PDF tests; other formats follow this pattern
   fixtures/
     docx/
-      report/
+      footnotes/
         input.docx
         expected.md
       formulas/
         input.docx
         expected.md
     pdf/
-      native-report/
+      unicode-text/
         input.pdf
         expected.md
 ```
@@ -40,35 +40,43 @@ Remove a format's `.gitkeep` when adding its first case.
 
 ## Adding a case
 
-1. Add a complete prepared input as `input.<extension>`. Use `.md` for Markdown
-   and `.txt` for TXT. Prefer files saved by document applications or other real
-   redistributable documents. Tests read the stored bytes; they do not generate
-   documents or download inputs at runtime.
-2. Add `expected.md`. Review the entire result against the original document and
-   the [conversion guide](../docs/guide.md). A converter's current output alone
-   is not sufficient evidence that the reference is correct. Keep separate cases
-   for constructs that are easier to inspect independently, such as formulas.
-3. Add a named test in `e2e/<format>.rs` using the shared helper. For example,
-   the DOCX module would contain:
+Each case should test something new. Combine languages in one document unless
+the writing system, encoding or reading direction needs its own test.
+
+Commit only `input.<extension>` and `expected.md` in each case directory.
+Keep scripts and recorded output out of the PR.
+Check binary files for extra pages, unused attachments and private metadata.
+
+1. Choose a document you can share. Prefer files saved by a document editor.
+   Use `.md` for Markdown and `.txt` for TXT. Tests read the saved file without
+   generating or downloading it.
+2. Write `expected.md` and check it in full against the original document
+   and the [conversion guide](../docs/guide.md).
+3. Python finds case directories automatically. In Rust, add a named test
+   to `e2e/<format>.rs` using the shared helper. Here is a DOCX example.
 
    ```rust,ignore
    use crate::support::assert_golden;
    use x2md::FileFormat;
 
    #[test]
-   fn report() {
-       assert_golden("docx/report/input.docx", FileFormat::Docx);
+   fn footnotes() {
+       assert_golden("docx/footnotes/input.docx", FileFormat::Docx);
    }
    ```
 
-4. Run the case and confirm a deliberate reference change makes it fail. Restore
-   the approved reference afterwards. Run `just ci` before submitting.
+4. Find the case in the output of `cargo test --locked --test e2e -- --list`.
+   Run it with `--exact` as shown above and check that one test ran.
+   - If it passes, briefly change `expected.md` to confirm the test fails.
+     Restore the original file.
+   - If it already fails, check the difference against the source document. Follow
+     the [test-only PR rules](../CONTRIBUTING.md#test-only-prs) if the fix
+     will come later.
+5. Run `just ci` before submitting.
 
-Missing inputs, missing references, conversion errors and differences fail the
-test. Each named case appears separately, for example `docx::report`. The helper
-uses OCR Off, so PDF and DjVu cases should contain embedded text. This set does
-not evaluate OCR quality. Some native PDF extraction paths still require the
-tools documented in the conversion guide.
+A case fails if either file is missing, conversion fails or the Markdown
+differs. The helper turns OCR off, so use PDF and DjVu files with embedded
+text. Some PDFs still need the tools listed in the conversion guide.
 
 ## References and file bytes
 
