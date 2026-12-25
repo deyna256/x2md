@@ -53,10 +53,14 @@ document order. Non-empty pages are separated by a blank line. The Rust crate
 `pdf_oxide` extracts native Markdown, including headings and tables where it
 can identify them.
 
-For scans, install Poppler (`pdftoppm`, `pdfinfo`, `pdftotext`) and follow
-[OCR settings](#ocr-settings). Poppler's `pdftotext` also helps recover text with
-suspect character mappings. Recovery uses nearby text as evidence; short words
-on lines containing Latin text can remain ambiguous.
+x2md can recover Cyrillic text misread as Latin-1. It checks that one embedded
+TrueType font supplies all non-ASCII text and that its character ranges match
+Windows-1251 decoding. For Type 0 fonts with identity mappings, x2md also
+checks each recovered letter against the embedded font's Unicode table.
+Review pages with a `pdf_encoding_recovered` warning.
+
+For scans, install Poppler (`pdftoppm`, `pdfinfo`) and follow
+[OCR settings](#ocr-settings).
 
 | OCR mode | PDF behavior |
 |---|---|
@@ -101,7 +105,7 @@ disk-backed directory to keep large staged inputs off tmpfs.
 On wasm32, `Auto` and `Off` read an in-memory snapshot. Byte slices and readers
 work without a filesystem. Paths require a host-provided filesystem.
 Pages that need rendering or OCR return `BackendUnavailable`, as does
-`Force`. Poppler text recovery is available on native targets.
+`Force`.
 
 ### Bounded Linux worker
 

@@ -2727,6 +2727,7 @@ dependencies = [
  "roxmltree",
  "tempfile",
  "thiserror",
+ "ttf-parser",
  "url",
  "wasm-bindgen-test",
  "zip",

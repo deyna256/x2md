@@ -7,6 +7,61 @@ use x2md::{
 const MIXED: &[u8] = include_bytes!("fixtures/pdf/mixed.pdf");
 
 #[test]
+fn preserves_winansi_text_even_when_the_page_looks_misencoded() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdf/latin.pdf");
+    for mode in [OcrMode::Off, OcrMode::Auto] {
+        let doc = convert(
+            &path,
+            FileFormat::Pdf,
+            Ocr {
+                mode,
+                ..Ocr::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(doc.report.backends, ["pdf_oxide"]);
+        assert!(doc.report.warnings.is_empty());
+        for text in [
+            "ÅÄÖÜ ÐØÆÑ × ÷ 2026",
+            "áéíóú àèìòù âêîôû",
+            "×××× ÷÷÷÷",
+            "Ïðèâåò, ìèð! ¨æ è ¸ëêà.",
+        ] {
+            assert!(doc.markdown.contains(text), "{text}");
+        }
+    }
+}
+
+#[test]
+fn reports_cyrillic_recovery_only_for_the_conflicting_font() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("e2e/fixtures/pdf");
+    for mode in [OcrMode::Off, OcrMode::Auto] {
+        let ocr = Ocr {
+            mode,
+            ..Ocr::default()
+        };
+        for case in ["cyrillic-encoding", "cyrillic-cid"] {
+            let dir = fixtures.join(case);
+            let doc = convert(dir.join("input.pdf"), FileFormat::Pdf, ocr).unwrap();
+            let expected = std::fs::read_to_string(dir.join("expected.md")).unwrap();
+            assert_eq!(doc.markdown, expected, "{case}");
+            assert_eq!(doc.report.backends, ["pdf_oxide"]);
+            assert_eq!(doc.report.warnings.len(), 1);
+            let warning = &doc.report.warnings[0];
+            assert_eq!(warning.code, "pdf_encoding_recovered");
+            assert_eq!(warning.page.unwrap().get(), 1);
+        }
+        for case in ["mixed-encoding", "unicode-text"] {
+            let path = fixtures.join(case).join("input.pdf");
+            let doc = convert(path, FileFormat::Pdf, ocr).unwrap();
+            assert_eq!(doc.report.backends, ["pdf_oxide"]);
+            assert!(doc.report.warnings.is_empty(), "{case}");
+            assert!(doc.markdown.contains("Café"));
+        }
+    }
+}
+
+#[test]
 fn routes_each_page_in_order_for_all_ocr_modes() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdf/mixed.pdf");
     for mode in [OcrMode::Off, OcrMode::Auto, OcrMode::Force] {

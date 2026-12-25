@@ -36,6 +36,7 @@ png = "0.18"
 quick-xml = "0.42"
 roxmltree = "0.21"
 tempfile = "3"
+ttf-parser = "0.25"
 url = "2.5"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
