@@ -1,9 +1,6 @@
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ocr::run;
-use crate::{
-    ConversionError,
-    ocr::{checked, page_text},
-};
+use crate::{ConversionError, ocr::checked};
 use std::{
     fs::File,
     io::{BufReader, Seek},
@@ -60,18 +57,6 @@ pub(super) fn split_pages(
         first,
     )?;
     Ok(())
-}
-
-pub(super) fn poppler_text(path: &Path, number: usize) -> Result<String, ConversionError> {
-    let page = number.to_string();
-    page_text(
-        Command::new("pdftotext")
-            .args(["-enc", "UTF-8", "-f", &page, "-l", &page, "-nopgbrk"])
-            .arg(path)
-            .arg("-"),
-        "PDF",
-        number,
-    )
 }
 
 pub(super) const RASTER_EDGE: u32 = 2200;

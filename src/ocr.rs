@@ -49,22 +49,14 @@ impl OcrEngine for Tesseract {
         if let Some(dpi) = self.dpi {
             command.args(["--dpi", &dpi.to_string()]);
         }
-        page_text(&mut command, self.format, page)
+        let output = checked(&mut command, self.format, page)?;
+        String::from_utf8(output.stdout).map_err(|_| {
+            ConversionError::BackendFailed(format!(
+                "tesseract returned invalid UTF-8 on {} page {page}.",
+                self.format
+            ))
+        })
     }
-}
-
-pub(crate) fn page_text(
-    command: &mut Command,
-    format: &str,
-    page: usize,
-) -> Result<String, ConversionError> {
-    let output = checked(command, format, page)?;
-    String::from_utf8(output.stdout).map_err(|_| {
-        let tool = command.get_program().to_string_lossy();
-        ConversionError::BackendFailed(format!(
-            "{tool} returned invalid UTF-8 on {format} page {page}."
-        ))
-    })
 }
 
 pub(crate) fn checked(

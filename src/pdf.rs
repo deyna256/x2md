@@ -5,7 +5,7 @@ mod input;
 mod raster;
 mod tools;
 
-use self::encoding::repair_text;
+use self::encoding::Mapping;
 #[cfg(not(target_arch = "wasm32"))]
 use self::input::PageFiles;
 use crate::conversion::Chunks;
@@ -161,20 +161,26 @@ fn page_chunk(
     if let Some((doc, index)) = page.filter(|_| ocr.mode != OcrMode::Force) {
         chunk.backends.push("pdf_oxide");
         let route = classify(doc, index, &images).map_err(pdf_error)?;
-        if route == TextLayer::SuspectEncoding
-            && let Some(path) = path
-        {
-            chunk.backends.push("poppler");
-            if let Some(text) = repair_text(&tools::poppler_text(path, number)?) {
-                chunk.markdown = text;
-                return Ok(chunk);
+        if ocr.mode == OcrMode::Off || route != TextLayer::NeedsOcr {
+            let fallback = route == TextLayer::SuspectEncoding && ocr.mode == OcrMode::Auto;
+            let mut text = match doc.to_markdown(index, &Default::default()) {
+                Ok(text) => text,
+                Err(_) if fallback => String::new(),
+                Err(err) => return Err(pdf_error(err)),
+            };
+            text.truncate(text.trim_end().len());
+            match encoding::detect(doc, index, &text) {
+                Some(Mapping::Recovered(decoded)) => {
+                    chunk.markdown = decoded;
+                    chunk.warnings.push(ConversionWarning {
+                        code: "pdf_encoding_recovered",
+                        message: "Inferred Windows-1251 from the embedded font. Verify the recovered text.".into(),
+                        page: chunk.page,
+                    });
+                }
+                None if fallback => {}
+                _ => chunk.markdown = text,
             }
-        }
-        if ocr.mode == OcrMode::Off || route == TextLayer::Usable {
-            chunk.markdown = doc
-                .to_markdown(index, &Default::default())
-                .map_err(pdf_error)?;
-            chunk.markdown.truncate(chunk.markdown.trim_end().len());
             if !chunk.markdown.is_empty() {
                 return Ok(chunk);
             }
