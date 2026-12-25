@@ -55,8 +55,9 @@ can identify them.
 
 x2md can recover Cyrillic text misread as Latin-1. It checks that one embedded
 TrueType font supplies all non-ASCII text and that its character ranges match
-Windows-1251 decoding. Check pages with a `pdf_encoding_recovered` warning.
-The font cannot confirm every letter.
+Windows-1251 decoding. For Type 0 fonts with identity mappings, x2md also
+checks each recovered letter against the embedded font's Unicode table.
+Review pages with a `pdf_encoding_recovered` warning.
 
 For scans, install Poppler (`pdftoppm`, `pdfinfo`) and follow
 [OCR settings](#ocr-settings).

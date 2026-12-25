@@ -2,10 +2,10 @@ use encoding_rs::{WINDOWS_1251, mem};
 use pdf_oxide::{
     PdfDocument,
     extractors::TextExtractor,
-    fonts::{Encoding, FontInfo},
+    fonts::{CIDToGIDMap, Encoding, FontInfo},
 };
 use std::sync::Arc;
-use ttf_parser::{RawFace, Tag, os2};
+use ttf_parser::{Face, Tag};
 
 pub(super) enum Mapping {
     WinAnsi,
@@ -22,15 +22,21 @@ pub(super) fn detect(doc: &PdfDocument, index: usize, text: &str) -> Option<Mapp
     {
         return Some(Mapping::WinAnsi);
     }
-    if font.subtype != "TrueType" || text.contains("](") || text.contains('`') {
+    if text.contains("](") || text.contains('`') {
         return None;
     }
-    let allowed = cyrillic_subset(&font)?;
+    let face = Face::parse(font.embedded_font_data.as_ref()?, 0).ok()?;
+    // Only Basic Latin and Cyrillic. Latin-1 would make recovery ambiguous.
+    if face.tables().os2?.unicode_ranges().0 != (1 | 1 << 9) {
+        return None;
+    }
     let bytes = mem::encode_latin1_lossy(text);
-    if bytes.iter().any(|&b| !b.is_ascii() && !allowed[b as usize]) {
-        return None;
-    }
     let decoded = WINDOWS_1251.decode_without_bom_handling_and_without_replacement(&bytes)?;
+    match font.subtype.as_str() {
+        "TrueType" => verify_simple_mapping(&font, &face, &bytes)?,
+        "Type0" => verify_cid_mapping(&font, &face, &bytes, &decoded)?,
+        _ => return None,
+    }
     Some(Mapping::Recovered(decoded.into_owned()))
 }
 
@@ -66,13 +72,39 @@ fn non_ascii_font(doc: &PdfDocument, index: usize) -> Option<Arc<FontInfo>> {
     matches.next().is_none().then_some(font)
 }
 
-fn cyrillic_subset(font: &FontInfo) -> Option<[bool; 256]> {
-    let face = RawFace::parse(font.embedded_font_data.as_ref()?, 0).ok()?;
-    let os = face.table(Tag::from_bytes(b"OS/2"))?;
-    // Only Basic Latin and Cyrillic. Latin-1 would make recovery ambiguous.
-    if os2::Table::parse(os)?.unicode_ranges().0 != (1 | 1 << 9) {
+// With identity mappings the PDF character code is the glyph ID. Only
+// accept a byte if the embedded Unicode cmap maps its Windows-1251 letter
+// back to that same glyph and ToUnicode gives the observed Latin-1 value.
+fn verify_cid_mapping(font: &FontInfo, face: &Face, bytes: &[u8], decoded: &str) -> Option<()> {
+    if font.cid_font_type.as_deref() != Some("CIDFontType2")
+        || !matches!(font.encoding, Encoding::Identity)
+        || !matches!(font.cid_to_gid_map, Some(CIDToGIDMap::Identity))
+    {
         return None;
     }
+    let map = font.to_unicode.as_ref()?.get()?;
+    if map.code_width != 2 {
+        return None;
+    }
+    let mut checked = [false; 256];
+    for (&byte, letter) in bytes.iter().zip(decoded.chars()) {
+        if byte.is_ascii() || checked[byte as usize] {
+            continue;
+        }
+        let original = char::from(byte);
+        if !matches!(letter, 'А'..='я' | 'Ё' | 'ё') || face.glyph_index(original).is_some() {
+            return None;
+        }
+        let gid = face.glyph_index(letter)?;
+        if !map.get(&u32::from(gid.0))?.chars().eq([original]) {
+            return None;
+        }
+        checked[byte as usize] = true;
+    }
+    Some(())
+}
+
+fn verify_simple_mapping(font: &FontInfo, face: &Face, text: &[u8]) -> Option<()> {
     let map = font.to_unicode.as_ref()?.get()?;
     if map.code_width != 1 || map.len() > 256 {
         return None;
@@ -91,7 +123,7 @@ fn cyrillic_subset(font: &FontInfo) -> Option<[bool; 256]> {
         allowed[byte as usize] = true;
         bytes.push(byte);
     }
-    if bytes.len() != map.len() {
+    if bytes.len() != map.len() || text.iter().any(|&b| !b.is_ascii() && !allowed[b as usize]) {
         return None;
     }
     let decoded = WINDOWS_1251.decode_without_bom_handling_and_without_replacement(&bytes)?;
@@ -102,8 +134,8 @@ fn cyrillic_subset(font: &FontInfo) -> Option<[bool; 256]> {
         return None;
     }
     // OS/2 usFirstCharIndex and usLastCharIndex must agree with the decoded map.
+    let os = face.raw_face().table(Tag::from_bytes(b"OS/2"))?;
     let first = decoded.encode_utf16().min()?;
     let last = decoded.encode_utf16().max()?;
-    (os.get(64..66)? == first.to_be_bytes() && os.get(66..68)? == last.to_be_bytes())
-        .then_some(allowed)
+    (os.get(64..66)? == first.to_be_bytes() && os.get(66..68)? == last.to_be_bytes()).then_some(())
 }
