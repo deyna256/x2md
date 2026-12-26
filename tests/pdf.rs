@@ -61,6 +61,54 @@ fn reports_cyrillic_recovery_only_for_the_conflicting_font() {
     }
 }
 
+fn assert_auto_recovers_text(case: &str) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("e2e/fixtures/pdf")
+        .join(case);
+    let ocr = Ocr {
+        mode: OcrMode::Auto,
+        languages: &[Language::Russian, Language::English],
+    };
+    let doc = convert(dir.join("input.pdf"), FileFormat::Pdf, ocr).unwrap();
+    let expected = std::fs::read_to_string(dir.join("expected.md")).unwrap();
+    assert_eq!(doc.markdown, expected);
+    assert_eq!(doc.report.backends, ["pdf_oxide", "poppler", "tesseract"]);
+}
+
+#[test]
+fn auto_recovers_mixed_encoding_without_changing_prices_or_accents() {
+    assert_auto_recovers_text("mixed-encoding");
+}
+
+#[test]
+fn auto_distinguishes_cyrillic_and_latin_glyphs_with_the_same_unicode_value() {
+    assert_auto_recovers_text("cyrillic-latin-collision");
+}
+
+#[test]
+fn auto_recovers_type3_text_without_joining_separate_digits() {
+    assert_auto_recovers_text("cyrillic-type3");
+}
+
+#[test]
+fn auto_keeps_native_text_and_warns_when_english_ocr_cannot_recover_russian() {
+    let source = include_bytes!("../e2e/fixtures/pdf/mixed-encoding/input.pdf").as_slice();
+    let ocr = Ocr {
+        mode: OcrMode::Auto,
+        languages: &[Language::English],
+    };
+    let off = Ocr {
+        mode: OcrMode::Off,
+        ..ocr
+    };
+    let native = convert(source, FileFormat::Pdf, off).unwrap();
+    let auto = convert(source, FileFormat::Pdf, ocr).unwrap();
+    assert_eq!(auto.markdown, native.markdown);
+    assert!(auto.report.backends.contains(&"tesseract"));
+    assert_eq!(auto.report.warnings.len(), 1);
+    assert_eq!(auto.report.warnings[0].page.unwrap().get(), 1);
+}
+
 #[test]
 fn routes_each_page_in_order_for_all_ocr_modes() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdf/mixed.pdf");
@@ -182,6 +230,65 @@ fn preserves_a_read_error_while_staging_a_stream() {
         iter_markdown(Source::Reader(&mut source), FileFormat::Pdf, Ocr::default()),
         Err(ConversionError::Read(e)) if e.kind() == io::ErrorKind::ConnectionReset
     ));
+}
+
+#[test]
+fn auto_reads_a_scanned_paragraph_only_when_its_text_layer_is_missing() {
+    // Both receipts look identical. Only the first has text behind the scan.
+    let source = include_bytes!("fixtures/pdf/receipt.pdf").as_slice();
+    let ocr = Ocr {
+        mode: OcrMode::Auto,
+        languages: &[Language::English],
+    };
+    let pages = iter_markdown(source, FileFormat::Pdf, ocr)
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    let receipt = "Receipt from Café Central, 15 May 2026\n\n\
+                   Payment received in full.\n\n\
+                   Total: 2 × 35.90 = 71.80 EUR";
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[0].markdown, receipt);
+    assert_eq!(pages[0].backends, ["pdf_oxide"]);
+    assert!(pages[0].warnings.is_empty());
+    assert_eq!(pages[1].markdown, format!("\n\n{receipt}"));
+    assert_eq!(pages[1].backends, ["pdf_oxide", "poppler", "tesseract"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn auto_requires_tesseract_only_for_scanned_pages() {
+    use std::{env, os::unix::fs::symlink, process::Command};
+
+    // Restrict PATH in a child so other tests can still run Tesseract.
+    if env::var_os("X2MD_PDF_NO_TESSERACT").is_none() {
+        let tools = tempfile::tempdir().unwrap();
+        let renderer = env::split_paths(&env::var_os("PATH").unwrap())
+            .map(|dir| dir.join("pdftoppm"))
+            .find(|path| path.is_file())
+            .expect("pdftoppm is required");
+        symlink(
+            renderer.canonicalize().unwrap(),
+            tools.path().join("pdftoppm"),
+        )
+        .unwrap();
+        let status = Command::new(env::current_exe().unwrap())
+            .args(["--exact", std::thread::current().name().unwrap()])
+            .env("X2MD_PDF_NO_TESSERACT", "1")
+            .env("PATH", tools.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+
+    let mut pages = iter_markdown(MIXED, FileFormat::Pdf, Ocr::default()).unwrap();
+    let first = pages.next().unwrap().unwrap();
+    assert_eq!(first.backends, ["pdf_oxide"]);
+    assert!(first.markdown.contains("| Kazan | 730 |"));
+    assert!(pages.next().unwrap().unwrap().markdown.is_empty());
+    let error = pages.next().unwrap().unwrap_err();
+    assert!(matches!(error, ConversionError::BackendUnavailable(s) if s.contains("tesseract")));
 }
 
 #[test]
