@@ -83,7 +83,7 @@ fn jpeg(data: &[u8], w: usize, h: usize, channels: usize, step: usize) -> Option
     let pixels = if channels == 1 {
         bytes
     } else {
-        bytes.chunks_exact(3).map(luma).collect()
+        luma(&bytes).collect()
     };
     Some(Thumbnail {
         width: width.into(),
@@ -91,8 +91,11 @@ fn jpeg(data: &[u8], w: usize, h: usize, channels: usize, step: usize) -> Option
     })
 }
 
-fn luma(rgb: &[u8]) -> u8 {
-    ((77 * u16::from(rgb[0]) + 150 * u16::from(rgb[1]) + 29 * u16::from(rgb[2])) >> 8) as u8
+fn luma(rgb: &[u8]) -> impl Iterator<Item = u8> {
+    let (pixels, _) = rgb.as_chunks::<3>();
+    pixels
+        .iter()
+        .map(|&[r, g, b]| ((77 * u16::from(r) + 150 * u16::from(g) + 29 * u16::from(b)) >> 8) as u8)
 }
 
 fn flate(data: &[u8], w: usize, h: usize, channels: usize, step: usize) -> Option<Thumbnail> {
@@ -107,7 +110,7 @@ fn flate(data: &[u8], w: usize, h: usize, channels: usize, step: usize) -> Optio
             *sum += if channels == 1 {
                 group.iter().copied().map(u32::from).sum::<u32>()
             } else {
-                group.chunks_exact(3).map(luma).map(u32::from).sum()
+                luma(group).map(u32::from).sum()
             };
         }
         if (y + 1) % step == 0 || y + 1 == h {
