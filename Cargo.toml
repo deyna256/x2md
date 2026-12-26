@@ -26,7 +26,9 @@ path = "e2e/main.rs"
 csv = "1.4"
 djvu-rs = "0.46.0"
 encoding_rs = "0.8.42"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 htmd = "0.7"
+jpeg-decoder = { version = "0.3", default-features = false }
 mt-mathml = "0.4"
 mt-omml = "0.4"
 mt-tex = "0.4"

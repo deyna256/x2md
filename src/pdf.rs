@@ -3,21 +3,20 @@ mod encoding;
 mod input;
 #[cfg(not(target_arch = "wasm32"))]
 mod raster;
+mod regions;
+mod thumbnail;
 mod tools;
 
 use self::encoding::Mapping;
 #[cfg(not(target_arch = "wasm32"))]
 use self::input::PageFiles;
+use self::regions::{TextLayer, classify};
 use crate::conversion::Chunks;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::input::InputFile;
 use crate::ocr::{OcrEngine, Tesseract};
 use crate::{ConversionError, ConversionWarning, MarkdownChunk, Ocr, OcrMode, Source};
-use pdf_oxide::{
-    PdfDocument, PdfImageHandle,
-    extractors::auto::{PageKind, text_quality_gate},
-    geometry::Rect,
-};
+use pdf_oxide::PdfDocument;
 use std::{io, num::NonZeroUsize, path::Path};
 
 pub(crate) fn chunks<'a>(source: Source<'a>, ocr: Ocr<'a>) -> Result<Chunks<'a>, ConversionError> {
@@ -160,9 +159,14 @@ fn page_chunk(
     };
     if let Some((doc, index)) = page.filter(|_| ocr.mode != OcrMode::Force) {
         chunk.backends.push("pdf_oxide");
-        let route = classify(doc, index, &images).map_err(pdf_error)?;
-        if ocr.mode == OcrMode::Off || route != TextLayer::NeedsOcr {
-            let fallback = route == TextLayer::SuspectEncoding && ocr.mode == OcrMode::Auto;
+        let route = if ocr.mode == OcrMode::Off {
+            TextLayer::Usable
+        } else {
+            classify(doc, index, &images).map_err(pdf_error)?
+        };
+        // Keep native Markdown until regional OCR can be merged in reading order.
+        if route != TextLayer::NeedsOcr {
+            let fallback = route == TextLayer::SuspectEncoding;
             let mut text = match doc.to_markdown(index, &Default::default()) {
                 Ok(text) => text,
                 Err(_) if fallback => String::new(),
@@ -219,61 +223,6 @@ fn page_chunk(
         page: chunk.page,
     });
     Ok(chunk)
-}
-
-#[derive(PartialEq)]
-enum TextLayer {
-    Usable,
-    NeedsOcr,
-    SuspectEncoding,
-}
-
-// The registry classifier decodes raster pixels. For illustrated pages use the
-// placed image bounds and the text layer, including any existing OCR sidecar.
-fn classify(
-    doc: &PdfDocument,
-    index: usize,
-    images: &[PdfImageHandle<'_>],
-) -> pdf_oxide::error::Result<TextLayer> {
-    if images.is_empty() {
-        let class = doc.classify_page(index)?;
-        return Ok(if class.kind != PageKind::Scanned {
-            TextLayer::Usable
-        } else if class.signals.text_glyph_count > 0 {
-            TextLayer::SuspectEncoding
-        } else {
-            TextLayer::NeedsOcr
-        });
-    }
-    let (x0, y0, x1, y1) = doc.get_page_media_box(index)?;
-    let bounds = Rect::from_points(x0, y0, x1, y1);
-    let image_area: f32 = images
-        .iter()
-        .filter_map(|image| bounds.intersection(&image.bbox))
-        .map(|rect| rect.area())
-        .sum();
-    // Use the same word boundaries as pdf_oxide's native quality check.
-    let words = doc.extract_words(index)?;
-    let text = words
-        .iter()
-        .map(|word| word.text.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let text = text.trim();
-    let illustrated = image_area >= 0.05 * bounds.area();
-    Ok(
-        if text.is_empty() || (illustrated && text.chars().take(24).count() < 24) {
-            TextLayer::NeedsOcr
-        } else if text_quality_gate(text).is_some() {
-            if illustrated {
-                TextLayer::NeedsOcr
-            } else {
-                TextLayer::SuspectEncoding
-            }
-        } else {
-            TextLayer::Usable
-        },
-    )
 }
 
 fn pdf_error(error: pdf_oxide::error::Error) -> ConversionError {
