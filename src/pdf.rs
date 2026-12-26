@@ -1,6 +1,7 @@
 mod encoding;
 #[cfg(not(target_arch = "wasm32"))]
 mod input;
+mod placement;
 #[cfg(not(target_arch = "wasm32"))]
 mod raster;
 mod regions;
@@ -157,6 +158,7 @@ fn page_chunk(
         Some((doc, index)) => doc.page_image_handles(index).unwrap_or_default(),
         None => Vec::new(),
     };
+    let mut plan = None;
     if let Some((doc, index)) = page.filter(|_| ocr.mode != OcrMode::Force) {
         chunk.backends.push("pdf_oxide");
         let route = if ocr.mode == OcrMode::Off {
@@ -164,9 +166,8 @@ fn page_chunk(
         } else {
             classify(doc, index, &images).map_err(pdf_error)?
         };
-        // Keep native Markdown until regional OCR can be merged in reading order.
-        if route != TextLayer::NeedsOcr {
-            let fallback = route == TextLayer::SuspectEncoding;
+        if !matches!(route, TextLayer::NeedsOcr) {
+            let fallback = matches!(route, TextLayer::SuspectEncoding);
             let mut text = match doc.to_markdown(index, &Default::default()) {
                 Ok(text) => text,
                 Err(_) if fallback => String::new(),
@@ -186,7 +187,18 @@ fn page_chunk(
                 _ => chunk.markdown = text,
             }
             if !chunk.markdown.is_empty() {
-                return Ok(chunk);
+                let TextLayer::Regions { scans, spans } = route else {
+                    return Ok(chunk);
+                };
+                plan = placement::plan(doc, index, scans, &spans, &chunk.markdown);
+                if path.is_none() || plan.is_none() {
+                    chunk.warnings.push(ConversionWarning {
+                        code: "pdf_ocr_placement",
+                        message: "Scanned content may be missing because its position could not be verified.".into(),
+                        page: chunk.page,
+                    });
+                    return Ok(chunk);
+                }
             }
         }
     }
@@ -195,33 +207,46 @@ fn page_chunk(
             "Rendering PDF page {number} requires a native PDF backend."
         ))
     })?;
-    let (renderer, image) = tools::visible_image(&images, path, number)?;
-    if !chunk.backends.contains(&renderer) {
-        chunk.backends.push(renderer);
-    }
-    let Some(image) = image else {
-        return Ok(chunk);
-    };
-    let (code, message) = if ocr.mode == OcrMode::Off {
-        (
-            "missing_text_layer",
-            "Page has visible content but no extractable text.",
-        )
-    } else {
-        chunk.backends.push(engine.name());
+    let mut recognize = |crop| -> Result<String, ConversionError> {
+        let (renderer, image) = tools::visible_image(&images, path, number, crop)?;
+        if !chunk.backends.contains(&renderer) {
+            chunk.backends.push(renderer);
+        }
+        let Some(image) = image else {
+            return Ok(String::new());
+        };
+        if ocr.mode == OcrMode::Off {
+            chunk.warnings.push(ConversionWarning {
+                code: "missing_text_layer",
+                message: "Page has visible content but no extractable text.".into(),
+                page: chunk.page,
+            });
+            return Ok(String::new());
+        }
+        if !chunk.backends.contains(&engine.name()) {
+            chunk.backends.push(engine.name());
+        }
         let mut text = engine.recognize(image, number, ocr.languages)?;
         text.truncate(text.trim_end().len());
-        if !text.is_empty() {
-            chunk.markdown = text;
-            return Ok(chunk);
+        if text.is_empty() {
+            chunk.warnings.push(ConversionWarning {
+                code: "ocr_empty",
+                message: if crop.is_some() {
+                    "OCR found no text in a visible region."
+                } else {
+                    "OCR found no text on a visible page."
+                }
+                .into(),
+                page: chunk.page,
+            });
         }
-        ("ocr_empty", "OCR found no text on a visible page.")
+        Ok(text)
     };
-    chunk.warnings.push(ConversionWarning {
-        code,
-        message: message.into(),
-        page: chunk.page,
-    });
+
+    chunk.markdown = match plan {
+        Some(plan) => placement::merge(&chunk.markdown, plan, |crop| recognize(Some(crop)))?,
+        None => recognize(None)?,
+    };
     Ok(chunk)
 }
 
@@ -241,6 +266,73 @@ mod tests {
     use super::*;
     use crate::Language;
     use std::{fs::File, io::Read};
+    #[test]
+    fn regional_ocr_keeps_links_and_rejects_ambiguous_placement() {
+        struct Stub(&'static str);
+        impl OcrEngine for Stub {
+            fn name(&self) -> &'static str {
+                "stub"
+            }
+            fn recognize(
+                &mut self,
+                image: File,
+                page: usize,
+                languages: &[Language],
+            ) -> Result<String, ConversionError> {
+                assert!(matches!(page, 1 | 5));
+                assert_eq!(languages, [Language::Russian, Language::English]);
+                let reader = png::Decoder::new(io::BufReader::new(image))
+                    .read_info()
+                    .unwrap();
+                if page == 5 && reader.info().size() == (1100, 352) {
+                    return Ok("Balance paid".into());
+                }
+                assert_eq!(reader.info().size(), (880, 352));
+                Ok(self.0.into())
+            }
+        }
+        // The footer is drawn first. The next three pages have parallel scans,
+        // an overlapping text line, and repeated anchors. The last has two scans.
+        let source = || Source::Bytes(include_bytes!("../tests/fixtures/pdf/placement.pdf"));
+        let ocr = Ocr {
+            mode: OcrMode::Auto,
+            languages: &[Language::Russian, Language::English],
+        };
+        let pages = chunks_with(source(), ocr, Stub("Payment received\n"))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(
+            pages[0].markdown,
+            "**[Reference 123](https://example.org/)**\n\nPayment received\n\nTotal 35.90 EUR"
+        );
+        assert_eq!(pages[0].backends, ["pdf_oxide", "poppler", "stub"]);
+        assert!(pages[0].warnings.is_empty());
+
+        let empty = chunks_with(source(), ocr, Stub(" \n"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            empty.markdown,
+            "**[Reference 123](https://example.org/)**\n\nTotal 35.90 EUR"
+        );
+        assert_eq!(empty.warnings[0].code, "ocr_empty");
+        assert_eq!(empty.warnings[0].page, empty.page);
+        for page in &pages[1..4] {
+            assert_eq!(page.backends, ["pdf_oxide"]);
+            assert_eq!(page.warnings[0].code, "pdf_ocr_placement");
+            assert!(page.markdown.contains("Reference 123"));
+        }
+        assert_eq!(
+            pages[4].markdown,
+            "\n\nReference 123\n\nPayment received\n\nBalance paid"
+        );
+        assert_eq!(pages[4].backends, ["pdf_oxide", "poppler", "stub"]);
+        assert!(pages[2].markdown.contains("Other column"));
+        assert_eq!(pages[3].markdown.matches("Reference 123").count(), 2);
+    }
 
     #[test]
     fn auto_only_calls_the_selected_engine_for_the_scan() {

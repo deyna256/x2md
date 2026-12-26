@@ -64,11 +64,15 @@ For scans, install Poppler (`pdftoppm`, `pdfinfo`) and follow
 
 | OCR mode | PDF behavior |
 |---|---|
-| `Auto` | Use native Markdown on text pages, including illustrated pages. Try Windows-1251 recovery when text looks misdecoded. OCR scanned pages, even if a page number is present. Use `Force` for text inside illustrations. |
+| `Auto` | Keep native Markdown and try Windows-1251 recovery when needed. Recognize missing scanned passages and full scans, even when a page number is present. |
 | `Off` | Extract native or recovered text. Warn with `missing_text_layer` when visible content has no extractable text. |
 | `Force` | Count pages with Poppler’s `pdfinfo`, then render each page and recognize all visible content. |
 
-White pages return an empty chunk.
+On mixed pages, `Auto` inserts a scanned passage only when the surrounding
+text identifies a unique paragraph boundary. If the order is unclear, as
+with side-by-side columns or overlapping text, x2md keeps the native Markdown
+and reports `pdf_ocr_placement`. Rotated mixed pages use the same fallback.
+Use `Force` to recognize the entire page. White pages return an empty chunk.
 
 ### Rendering
 

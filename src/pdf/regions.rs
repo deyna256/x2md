@@ -9,20 +9,23 @@ use pdf_oxide::{
 const MIN_REGION_FRACTION: f32 = 0.05;
 const MIN_PREVIEW_FRACTION: f32 = 0.005;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub(super) enum TextLayer {
     Usable,
-    Regions(Vec<Rect>),
+    Regions {
+        scans: Vec<Rect>,
+        spans: Vec<TextSpan>,
+    },
     NeedsOcr,
     SuspectEncoding,
 }
 
 impl TextLayer {
-    fn from_regions(regions: Vec<Rect>) -> Self {
-        if regions.is_empty() {
+    fn from_regions(scans: Vec<Rect>, spans: Vec<TextSpan>) -> Self {
+        if scans.is_empty() {
             Self::Usable
         } else {
-            Self::Regions(regions)
+            Self::Regions { scans, spans }
         }
     }
 }
@@ -85,9 +88,9 @@ pub(super) fn classify(
         && bounds.contains_rect(&image.bbox)
         && image.bbox.area() >= bounds.area() * MIN_PREVIEW_FRACTION
         && let Some(thumb) = thumbnail::read(doc, index, image)
-        && let Some(route) = classify_preview(&thumb, image.bbox, body, &spans)
+        && let Some(scans) = preview_regions(&thumb, image.bbox, body, &spans)
     {
-        return Ok(route);
+        return Ok(TextLayer::from_regions(scans, spans));
     }
 
     regions.retain_mut(|rect| {
@@ -111,7 +114,7 @@ pub(super) fn classify(
         rect.height = high - low;
         rect.area() >= bounds.area() * MIN_REGION_FRACTION
     });
-    Ok(TextLayer::from_regions(regions))
+    Ok(TextLayer::from_regions(regions, spans))
 }
 
 fn is_page_number(text: &str, spans: &[TextSpan], regions: &[Rect]) -> bool {
@@ -130,18 +133,18 @@ fn is_page_number(text: &str, spans: &[TextSpan], regions: &[Rect]) -> bool {
 }
 
 // If only the margins overlap the scan, let the geometry pass trim them.
-fn classify_preview(
+fn preview_regions(
     thumb: &thumbnail::Thumbnail,
     rect: Rect,
     body: Rect,
     spans: &[TextSpan],
-) -> Option<TextLayer> {
+) -> Option<Vec<Rect>> {
     let Some(mut lines) = text_lines(thumb, rect) else {
-        return Some(TextLayer::Usable);
+        return Some(Vec::new());
     };
     let overlaps = |s: &TextSpan| rect.contains_point(&s.bbox.center());
     if !spans.iter().any(overlaps) {
-        return Some(TextLayer::Regions(vec![rect]));
+        return Some(vec![rect]);
     }
     if !spans
         .iter()
@@ -154,7 +157,7 @@ fn classify_preview(
             overlaps(s) && (s.bbox.center().y - line.center().y).abs() <= s.bbox.height * 0.8
         })
     });
-    Some(TextLayer::from_regions(lines))
+    Some(lines)
 }
 
 // A uniform image has no ink. Otherwise locate horizontal bands with
@@ -284,6 +287,13 @@ mod tests {
         classify(doc, index, &doc.page_image_handles(index).unwrap()).unwrap()
     }
 
+    fn scans(doc: &PdfDocument, index: usize) -> Vec<Rect> {
+        let TextLayer::Regions { scans, .. } = route(doc, index) else {
+            panic!("missing scan on page {index}")
+        };
+        scans
+    }
+
     #[test]
     fn padding_cannot_include_ink_from_the_next_line() {
         let thumb = thumbnail::Thumbnail {
@@ -309,27 +319,22 @@ mod tests {
         )
         .unwrap();
         for i in [0, 1] {
-            let TextLayer::Regions(regions) = route(&doc, i) else {
-                panic!("missing scan on page {i}")
-            };
+            let regions = scans(&doc, i);
             let [line] = regions.as_slice() else {
                 panic!("{regions:?}")
             };
             assert!(line.y > 570. && line.y <= 610.);
             assert!(line.bottom() >= 619. && line.bottom() < 650.);
         }
-        assert_eq!(route(&doc, 2), TextLayer::Usable);
+        assert!(matches!(route(&doc, 2), TextLayer::Usable));
         // Progressive JPEG and a PNG predictor require the geometry fallback.
         for i in [3, 5] {
             let images = doc.page_image_handles(i).unwrap();
             assert!(thumbnail::read(&doc, i, &images[0]).is_none());
         }
-        assert_eq!(route(&doc, 6), TextLayer::Usable); // Empty table grid.
-        assert!(matches!(route(&doc, 7), TextLayer::Regions(_))); // Single digit.
-        assert_eq!(
-            route(&doc, 4),
-            TextLayer::Regions(vec![Rect::new(50., 500., 60., 80.)])
-        );
+        assert!(matches!(route(&doc, 6), TextLayer::Usable)); // Empty table grid.
+        assert!(matches!(route(&doc, 7), TextLayer::Regions { .. })); // Single digit.
+        assert_eq!(scans(&doc, 4), [Rect::new(50., 500., 60., 80.)]);
     }
 
     #[test]
@@ -338,33 +343,24 @@ mod tests {
             include_bytes!("../../tests/fixtures/pdf/receipt.pdf").to_vec(),
         )
         .unwrap();
-        assert_eq!(route(&doc, 0), TextLayer::Usable);
-        assert_eq!(
-            route(&doc, 1),
-            TextLayer::Regions(vec![Rect::new(30., 90., 340., 60.)])
-        );
+        assert!(matches!(route(&doc, 0), TextLayer::Usable));
+        assert_eq!(scans(&doc, 1), [Rect::new(30., 90., 340., 60.)]);
     }
 
     #[test]
     fn a_long_heading_does_not_hide_a_small_scan_at_any_rotation() {
         let doc = PdfDocument::open(fixture()).unwrap();
         for i in 0..4 {
-            assert_eq!(
-                route(&doc, i),
-                TextLayer::Regions(vec![Rect::new(10., 560., 250., 140.)])
-            );
+            assert_eq!(scans(&doc, i), [Rect::new(10., 560., 250., 140.)]);
         }
-        assert_eq!(route(&doc, 4), TextLayer::Usable); // Rotated invisible layer.
-        assert_eq!(route(&doc, 5), TextLayer::Usable); // Logo.
+        assert!(matches!(route(&doc, 4), TextLayer::Usable)); // Rotated invisible layer.
+        assert!(matches!(route(&doc, 5), TextLayer::Usable)); // Logo.
     }
 
     #[test]
     fn a_header_and_footer_leave_the_scanned_body_uncovered() {
         let doc = PdfDocument::open(fixture()).unwrap();
-        assert_eq!(
-            route(&doc, 7),
-            TextLayer::Regions(vec![Rect::new(0., 24., 600., 751.)])
-        );
+        assert_eq!(scans(&doc, 7), [Rect::new(0., 24., 600., 751.)]);
     }
 
     #[test]
@@ -373,7 +369,7 @@ mod tests {
             include_bytes!("../../tests/fixtures/pdf/large-jpx.pdf").to_vec(),
         )
         .unwrap();
-        assert_eq!(route(&doc, 2), TextLayer::Usable);
+        assert!(matches!(route(&doc, 2), TextLayer::Usable));
     }
 
     #[test]
@@ -381,7 +377,7 @@ mod tests {
         let doc = PdfDocument::open(fixture()).unwrap();
         let images = doc.page_image_handles(6).unwrap();
         assert!(
-            tools::visible_image(&images, fixture(), 7)
+            tools::visible_image(&images, fixture(), 7, None)
                 .unwrap()
                 .1
                 .is_none()

@@ -1,6 +1,6 @@
 //! Render large JPEG 2000 scans at OCR resolution. PDFium can skip wavelet
 //! levels during decoding, before allocating a full-resolution RGB image.
-use super::tools::RASTER_EDGE;
+use super::tools::{Crop, RASTER_EDGE};
 use crate::ConversionError;
 use pdf_oxide::PdfFilter;
 use pdfium_render::prelude::{
@@ -27,6 +27,7 @@ pub(super) fn render_if_needed(
     images: &[pdf_oxide::PdfImageHandle<'_>],
     path: &Path,
     index: usize,
+    crop: Option<Crop>,
     output: &mut File,
 ) -> Result<bool, ConversionError> {
     let Some(library) = pdfium() else {
@@ -58,13 +59,17 @@ pub(super) fn render_if_needed(
     {
         return Ok(false);
     }
-    encode(&page, output).map_err(|e| {
+    encode(&page, crop, output).map_err(|e| {
         ConversionError::BackendFailed(format!("PDFium failed on PDF page {}: {e}", index + 1))
     })?;
     Ok(true)
 }
 
-fn encode(page: &PdfPage<'_>, output: &mut File) -> Result<(), Box<dyn std::error::Error>> {
+fn encode(
+    page: &PdfPage<'_>,
+    crop: Option<Crop>,
+    output: &mut File,
+) -> Result<(), Box<dyn std::error::Error>> {
     let (w, h) = (
         f64::from(page.width().value),
         f64::from(page.height().value),
@@ -86,7 +91,16 @@ fn encode(page: &PdfPage<'_>, output: &mut File) -> Result<(), Box<dyn std::erro
             .set_reverse_byte_order(true);
         page.render_into_bitmap_with_config(&mut bitmap, &config)?;
     }
-    let mut encoder = png::Encoder::new(BufWriter::new(output), width, height);
+    let crop = crop.unwrap_or(Crop {
+        x: 0,
+        y: 0,
+        width,
+        height,
+    });
+    if crop.x + crop.width > width || crop.y + crop.height > height {
+        return Err("crop outside rendered page".into());
+    }
+    let mut encoder = png::Encoder::new(BufWriter::new(output), crop.width, crop.height);
     encoder.set_color(png::ColorType::Rgb);
     let ppm = (scale * 72.0 / 0.0254) as u32;
     encoder.set_pixel_dims(Some(png::PixelDimensions {
@@ -96,8 +110,13 @@ fn encode(page: &PdfPage<'_>, output: &mut File) -> Result<(), Box<dyn std::erro
     }));
     let mut png = encoder.write_header()?;
     let mut rows = png.stream_writer()?;
-    for row in rgb.chunks_exact(stride) {
-        rows.write_all(&row[..row_bytes])?;
+    let start = crop.x as usize * 3;
+    for row in rgb
+        .chunks_exact(stride)
+        .skip(crop.y as usize)
+        .take(crop.height as usize)
+    {
+        rows.write_all(&row[start..start + crop.width as usize * 3])?;
     }
     rows.finish()?;
     png.finish()?;
@@ -119,7 +138,7 @@ mod tests {
             .unwrap();
         let page = doc.pages().get(0).unwrap();
         let mut file = tempfile::tempfile().unwrap();
-        encode(&page, &mut file).unwrap();
+        encode(&page, None, &mut file).unwrap();
         file.rewind().unwrap();
         let png = png::Decoder::new(BufReader::new(file)).read_info().unwrap();
         let info = png.info();

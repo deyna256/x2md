@@ -61,14 +61,23 @@ pub(super) fn split_pages(
 
 pub(super) const RASTER_EDGE: u32 = 2200;
 
+#[derive(Clone, Copy)]
+pub(super) struct Crop {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
 pub(super) fn visible_image(
     images: &[pdf_oxide::PdfImageHandle<'_>],
     path: &Path,
     number: usize,
+    crop: Option<Crop>,
 ) -> Result<(&'static str, Option<File>), ConversionError> {
     let mut image = tempfile::tempfile().map_err(super::scratch_error)?;
     #[cfg(not(target_arch = "wasm32"))]
-    let used_pdfium = super::raster::render_if_needed(images, path, number - 1, &mut image)?;
+    let used_pdfium = super::raster::render_if_needed(images, path, number - 1, crop, &mut image)?;
     #[cfg(target_arch = "wasm32")]
     let used_pdfium = {
         let _ = images;
@@ -78,8 +87,21 @@ pub(super) fn visible_image(
         "pdfium"
     } else {
         let page = number.to_string();
+        let mut command = Command::new("pdftoppm");
+        if let Some(c) = crop {
+            command.args([
+                "-x",
+                &c.x.to_string(),
+                "-y",
+                &c.y.to_string(),
+                "-W",
+                &c.width.to_string(),
+                "-H",
+                &c.height.to_string(),
+            ]);
+        }
         checked(
-            Command::new("pdftoppm")
+            command
                 .args([
                     "-f",
                     &page,
