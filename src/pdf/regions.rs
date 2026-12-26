@@ -211,7 +211,7 @@ fn text_lines(thumb: &thumbnail::Thumbnail, rect: Rect) -> Option<Vec<Rect>> {
     (!lines.is_empty()).then_some(lines)
 }
 
-fn visible_spans(
+pub(super) fn visible_spans(
     doc: &PdfDocument,
     index: usize,
     bounds: Rect,
@@ -381,7 +381,7 @@ mod tests {
         let doc = PdfDocument::open(fixture()).unwrap();
         let images = doc.page_image_handles(6).unwrap();
         assert!(
-            tools::visible_image(&images, fixture(), 7)
+            tools::visible_image(&images, fixture(), 7, None)
                 .unwrap()
                 .1
                 .is_none()
