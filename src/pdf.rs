@@ -166,8 +166,8 @@ fn page_chunk(
         } else {
             classify(doc, index, &images).map_err(pdf_error)?
         };
-        if route != TextLayer::NeedsOcr {
-            let fallback = route == TextLayer::SuspectEncoding;
+        if !matches!(route, TextLayer::NeedsOcr) {
+            let fallback = matches!(route, TextLayer::SuspectEncoding);
             let mut text = match doc.to_markdown(index, &Default::default()) {
                 Ok(text) => text,
                 Err(_) if fallback => String::new(),
@@ -187,10 +187,10 @@ fn page_chunk(
                 _ => chunk.markdown = text,
             }
             if !chunk.markdown.is_empty() {
-                let TextLayer::Regions(scans) = route else {
+                let TextLayer::Regions { scans, spans } = route else {
                     return Ok(chunk);
                 };
-                plan = placement::plan(doc, index, scans, &chunk.markdown);
+                plan = placement::plan(doc, index, scans, &spans, &chunk.markdown);
                 if path.is_none() || plan.is_none() {
                     chunk.warnings.push(ConversionWarning {
                         code: "pdf_ocr_placement",

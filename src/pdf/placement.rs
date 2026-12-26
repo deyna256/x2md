@@ -1,8 +1,5 @@
 //! Map disjoint scans to verified paragraph breaks before invoking OCR.
-use super::{
-    regions::visible_spans,
-    tools::{Crop, RASTER_EDGE},
-};
+use super::tools::{Crop, RASTER_EDGE};
 use crate::ConversionError;
 use pdf_oxide::{PdfDocument, geometry::Rect, layout::TextSpan};
 
@@ -10,13 +7,12 @@ pub(super) fn plan(
     doc: &PdfDocument,
     index: usize,
     mut scans: Vec<Rect>,
+    spans: &[TextSpan],
     markdown: &str,
 ) -> Option<Vec<(usize, Crop)>> {
     if doc.get_page_rotation(index).ok()? != 0 {
         return None;
     }
-    let (x0, y0, x1, y1) = doc.get_page_visible_box(index).ok()?;
-    let spans = visible_spans(doc, index, Rect::from_points(x0, y0, x1, y1)).ok()?;
     let (x0, y0, x1, y1) = doc.get_page_media_box(index).ok()?;
     let media = Rect::from_points(x0, y0, x1, y1);
     // PDF y increases upwards. Both scans and insertion points must agree
@@ -29,7 +25,7 @@ pub(super) fn plan(
         if scan.bottom() > previous_y || !media.contains_rect(&scan) {
             return None;
         }
-        let offset = boundary(&spans, scan, markdown)?;
+        let offset = boundary(spans, scan, markdown)?;
         if offset < previous_offset {
             return None;
         }
