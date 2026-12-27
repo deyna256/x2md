@@ -127,7 +127,11 @@ job 300 seconds and allows 30 seconds between pages. Set `X2MD_MEMORY_MAX`,
 systemd reports a memory kill or job timeout to stderr. A page timeout
 reports its page number and exits with status 124. The launcher writes to a
 temporary file beside the destination and renames it after success. A failed
-job leaves an existing output intact.
+job leaves an existing output intact. The launcher creates a private scratch
+directory under `TMPDIR` (or `/tmp` when unset) for each job and removes it
+after the service stops, including page timeouts, job timeouts and memory
+kills. The caller's other temporary files are left untouched. Direct worker
+invocations do not provide this launcher-owned cleanup.
 
 Reserve a worker slot before opening the input and choose concurrency to fit
 the service's memory budget. Direct library calls use the caller's resource

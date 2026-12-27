@@ -15,9 +15,13 @@ fi
 worker=${X2MD_PDF_WORKER:-$(dirname -- "$0")/../target/release/examples/pdf_worker}
 worker=$(realpath -e -- "$worker")
 tmp=$(mktemp -- "$(dirname -- "$output")/.x2md.XXXXXXXX")
-trap 'rm -f -- "$tmp"' EXIT
-env_args=(--setenv=PATH "--setenv=X2MD_PAGE_SECONDS=${X2MD_PAGE_SECONDS:-30}" "--setenv=OMP_THREAD_LIMIT=${OMP_THREAD_LIMIT:-1}")
-for name in TESSDATA_PREFIX LD_LIBRARY_PATH TMPDIR; do
+scratch=
+trap 'rm -f -- "$tmp"; if [[ -n $scratch ]]; then rm -rf -- "$scratch"; fi' EXIT
+# The supervisor owns this directory even if the worker exits without Drop.
+scratch_parent=$(realpath -e -- "${TMPDIR:-/tmp}")
+scratch=$(mktemp -d -- "$scratch_parent/x2md.XXXXXXXX")
+env_args=(--setenv=PATH "--setenv=TMPDIR=$scratch" "--setenv=X2MD_PAGE_SECONDS=${X2MD_PAGE_SECONDS:-30}" "--setenv=OMP_THREAD_LIMIT=${OMP_THREAD_LIMIT:-1}")
+for name in TESSDATA_PREFIX LD_LIBRARY_PATH; do
     if [[ -v $name ]]; then env_args+=("--setenv=$name"); fi
 done
 # The service manager expands argument values and uses $$ for a literal dollar.
