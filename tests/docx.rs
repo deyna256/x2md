@@ -603,3 +603,171 @@ fn rejects_an_oversized_xml_part() {
         Err(ConversionError::InvalidDocument(reason)) if reason.contains("word/styles.xml") && reason.contains("4 MiB"),
     ));
 }
+
+#[test]
+fn preserves_footnotes_in_first_reference_order() {
+    let notes = format!(
+        r#"<w:footnotes xmlns:w="{W}">
+          <w:footnote w:type="separator" w:id="0"><w:p><w:r><w:t>Separator</w:t></w:r></w:p></w:footnote>
+          <w:footnote w:type="continuationSeparator" w:id="1"><w:p><w:r><w:t>Continuation</w:t></w:r></w:p></w:footnote>
+          <w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:tab/><w:t>Вторая сноска.</w:t></w:r></w:p></w:footnote>
+          <w:footnote w:id="9"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:tab/><w:t>First note.</w:t></w:r></w:p></w:footnote>
+          <w:footnote w:id="12"><w:p><w:r><w:t>Unreferenced</w:t></w:r></w:p></w:footnote>
+        </w:footnotes>"#
+    );
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>First</w:t><w:footnoteReference w:id="9"/><w:t>.</w:t></w:r></w:p>
+        <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Второй</w:t><w:footnoteReference w:id="3"/></w:r></w:p></w:tc></w:tr></w:tbl>
+        <w:p><w:del><w:r><w:footnoteReference w:id="12"/></w:r></w:del><w:r><w:t>Again</w:t><w:footnoteReference w:id="9"/><w:t>.</w:t></w:r></w:p>"#,
+        &[("word/footnotes.xml", &notes)],
+    );
+    let document = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    let expected = concat!(
+        "First[^1].\n\n| Второй[^2] |\n| --- |\n\nAgain[^1].\n\n",
+        "[^1]: First note.\n[^2]: Вторая сноска.\n",
+    );
+    assert_eq!(document.markdown, expected);
+    assert!(document.report.warnings.is_empty());
+    let mut references = Vec::new();
+    let mut definitions = Vec::new();
+    for event in pulldown_cmark::Parser::new_ext(
+        &document.markdown,
+        pulldown_cmark::Options::ENABLE_FOOTNOTES,
+    ) {
+        match event {
+            pulldown_cmark::Event::FootnoteReference(label) => references.push(label.to_string()),
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::FootnoteDefinition(label)) => {
+                definitions.push(label.to_string());
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(references, ["1", "2", "1"]);
+    assert_eq!(definitions, ["1", "2"]);
+    let mut output = Vec::new();
+    let report = convert_to(
+        bytes.as_slice(),
+        FileFormat::Docx,
+        Ocr::default(),
+        &mut output,
+    )
+    .unwrap();
+    assert_eq!(output, expected.as_bytes());
+    assert!(report.warnings.is_empty());
+}
+
+#[test]
+fn keeps_footnote_paragraphs_and_their_own_hyperlink_targets() {
+    let notes = format!(
+        r#"<w:footnotes xmlns:w="{W}" xmlns:r="{R}"><w:footnote w:id="4">
+          <w:p><w:r><w:footnoteRef/></w:r><w:r><w:tab/><w:t>Note </w:t></w:r>
+            <w:hyperlink r:id="rId1"><w:r><w:rPr><w:b/></w:rPr><w:t>source</w:t></w:r></w:hyperlink></w:p>
+          <w:p><w:r><w:t>Second paragraph.</w:t><w:br/><w:t>Next line.</w:t></w:r></w:p>
+        </w:footnote></w:footnotes>"#
+    );
+    let bytes = docx(
+        r#"<w:p><w:hyperlink r:id="rId1"><w:r><w:t>Main</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id="4"/></w:r></w:p>"#,
+        &[
+            ("word/footnotes.xml", &notes),
+            (RELS, &links("https://example.invalid/main")),
+            (
+                "word/_rels/footnotes.xml.rels",
+                &links("https://example.invalid/note"),
+            ),
+        ],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        concat!(
+            "[Main](https://example.invalid/main)[^1]\n\n",
+            "[^1]: Note [<strong>source</strong>](https://example.invalid/note)\n    \n    Second paragraph.<br>Next line.\n"
+        )
+    );
+    assert!(doc.report.warnings.is_empty());
+}
+
+#[test]
+fn warns_about_unavailable_footnotes_without_dangling_markdown_references() {
+    let body =
+        r#"<w:p><w:r><w:t>Keep text</w:t><w:footnoteReference w:id="8"/><w:t>.</w:t></w:r></w:p>"#;
+    for notes in [
+        None,
+        Some(format!(
+            r#"<w:footnotes xmlns:w="{W}"><w:footnote w:type="separator" w:id="8"><w:p/></w:footnote></w:footnotes>"#
+        )),
+    ] {
+        let parts: Vec<_> = notes
+            .as_deref()
+            .map(|n| ("word/footnotes.xml", n))
+            .into_iter()
+            .collect();
+        let bytes = docx(body, &parts);
+        let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+        assert_eq!(doc.markdown, "Keep text\\[Footnote unavailable\\].\n");
+        assert!(
+            doc.report
+                .warnings
+                .iter()
+                .any(|w| w.code == "docx_missing_footnote")
+        );
+    }
+}
+
+#[test]
+fn rejects_invalid_footnote_parts_without_exposing_note_text() {
+    for (notes, expected) in [
+        ("<private", "word/footnotes.xml"),
+        ("<unrelated/>", "word/footnotes.xml"),
+        (
+            &format!(
+                r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="2"><w:p/></w:footnote><w:footnote w:id="2"><w:p><w:r><w:t>private</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+            ),
+            "Duplicate DOCX footnote id",
+        ),
+    ] {
+        let bytes = docx("", &[("word/footnotes.xml", notes)]);
+        let mut output = b"existing".to_vec();
+        let err = convert_to(
+            bytes.as_slice(),
+            FileFormat::Docx,
+            Ocr::default(),
+            &mut output,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, ConversionError::InvalidDocument(ref s) if s.contains(expected) && !s.contains("private"))
+        );
+        assert_eq!(output, b"existing");
+    }
+}
+
+#[test]
+fn rejects_oversized_footnotes_before_parsing() {
+    let notes = " ".repeat((32 << 20) + 1);
+    let bytes = docx("", &[("word/footnotes.xml", &notes)]);
+    let error = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap_err();
+    assert!(
+        matches!(error, ConversionError::InvalidDocument(ref s) if s.contains("word/footnotes.xml") && s.contains("32 MiB"))
+    );
+}
+
+#[test]
+fn skips_only_the_tab_after_a_visible_footnote_marker() {
+    let notes = format!(
+        r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="2">
+          <w:p><w:r><w:rPr><w:b/></w:rPr><w:footnoteRef/><w:tab/><w:t>Bold note.</w:t></w:r></w:p>
+          <w:p><w:r><w:tab/><w:t>Indented paragraph.</w:t></w:r></w:p>
+        </w:footnote></w:footnotes>"#
+    );
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>Body</w:t><w:footnoteReference w:id="2"/></w:r></w:p>"#,
+        &[("word/footnotes.xml", &notes)],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(
+        doc.markdown,
+        "Body[^1]\n\n[^1]: <strong>Bold note.</strong>\n    \n    &#9;Indented paragraph.\n"
+    );
+    assert!(doc.report.warnings.is_empty());
+}

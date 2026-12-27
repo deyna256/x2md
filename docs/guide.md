@@ -207,6 +207,13 @@ link target leaves the label as text and adds a warning. Nested lists are flatte
 and merged cells are simplified. x2md omits headers and footers and does
 not fetch linked content.
 
+Footnotes become Markdown references numbered by first use, with their definitions
+at the end. Repeated references share one definition; separator and unreferenced
+entries are omitted. Note paragraphs, inline formatting, formulas and external
+links are retained. Tables within notes are flattened to paragraphs; images in
+notes are omitted, including when using the image-export API. A missing definition
+leaves a visible placeholder and a `docx_missing_footnote` warning.
+
 x2md keeps the visible content of content controls, simple fields, and
 tracked insertions and moves. It does not include deleted revision content.
 Heading levels and list properties follow paragraph styles and their `basedOn`
@@ -236,7 +243,8 @@ placeholder and a warning. The other conversion functions omit images.
 ### Limits
 
 DOCX returns one chunk after parsing and rendering. Limits are 32 MiB for
-`word/document.xml`, 4 MiB per supporting XML part, and 64 MiB of Markdown. Invalid ZIP or XML returns `InvalidDocument`;
+`word/document.xml` and `word/footnotes.xml` each, 4 MiB per other supporting XML
+part, and 64 MiB of Markdown. Invalid ZIP or XML returns `InvalidDocument`;
 a valid empty body succeeds.
 
 ## ODT

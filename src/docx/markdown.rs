@@ -5,7 +5,9 @@ use crate::{ConversionError, ConversionWarning, MarkdownChunk};
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
 
+mod footnotes;
 mod styles;
+use footnotes::Footnotes;
 use styles::{RunStyle, Styles};
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -14,6 +16,11 @@ const M: &str = mt_omml::NAMESPACE;
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 const MAX_MARKDOWN_BYTES: usize = 64 << 20;
+
+struct References<'a, 'i> {
+    links: HashMap<&'a str, &'a str>,
+    footnotes: Footnotes<'a, 'i>,
+}
 
 #[derive(Clone, Copy)]
 enum MathLayout {
@@ -27,6 +34,8 @@ pub(super) fn render(
     styles: Option<&Document<'_>>,
     numbering: Option<&Document<'_>>,
     rels: Option<&Document<'_>>,
+    footnotes: Option<&Document<'_>>,
+    footnote_rels: Option<&Document<'_>>,
     mut images: Option<&mut ExportImage<'_>>,
 ) -> Result<MarkdownChunk, ConversionError> {
     let root = document.root_element();
@@ -49,14 +58,10 @@ pub(super) fn render(
                 })
         })
         .collect();
-    let links: HashMap<_, _> = elements(rels, PACKAGE_R, "Relationship")
-        .filter(|n| {
-            n.attribute("TargetMode") == Some("External")
-                && n.attribute("Type")
-                    .is_some_and(|t| t.ends_with("/hyperlink"))
-        })
-        .filter_map(|n| Some((n.attribute("Id")?, n.attribute("Target")?)))
-        .collect();
+    let mut references = References {
+        links: hyperlinks(rels),
+        footnotes: Footnotes::new(footnotes)?,
+    };
 
     let mut markdown = String::new();
     let mut warnings = Vec::new();
@@ -91,7 +96,7 @@ pub(super) fn render(
             inline(
                 &mut text,
                 node,
-                &links,
+                &mut references,
                 &mut warnings,
                 layout,
                 &mut images,
@@ -124,7 +129,7 @@ pub(super) fn render(
             table(
                 &mut markdown,
                 node,
-                &links,
+                &mut references,
                 &mut warnings,
                 &mut images,
                 &styles,
@@ -133,6 +138,13 @@ pub(super) fn render(
         }
         check_size(&markdown)?;
     }
+    footnotes::append(
+        &mut markdown,
+        std::mem::take(&mut references.footnotes.used),
+        &styles,
+        footnote_rels,
+        &mut warnings,
+    )?;
     if !markdown.is_empty() {
         markdown.push('\n');
         check_size(&markdown)?;
@@ -147,7 +159,7 @@ pub(super) fn render(
 fn table(
     out: &mut String,
     table: Node<'_, '_>,
-    links: &HashMap<&str, &str>,
+    references: &mut References<'_, '_>,
     warnings: &mut Vec<ConversionWarning>,
     images: &mut Option<&mut ExportImage<'_>>,
     styles: &Styles<'_>,
@@ -191,7 +203,15 @@ fn table(
                     out.push_str("<br>");
                 }
                 let style = styles.paragraph(child(p, "pPr"), warnings);
-                inline(out, p, links, warnings, MathLayout::Cell, images, style.run)?;
+                inline(
+                    out,
+                    p,
+                    references,
+                    warnings,
+                    MathLayout::Cell,
+                    images,
+                    style.run,
+                )?;
             }
             out.push_str(" |");
             count += 1;
@@ -220,7 +240,7 @@ fn table(
 fn inline(
     out: &mut String,
     paragraph: Node<'_, '_>,
-    links: &HashMap<&str, &str>,
+    references: &mut References<'_, '_>,
     warnings: &mut Vec<ConversionWarning>,
     math_layout: MathLayout,
     images: &mut Option<&mut ExportImage<'_>>,
@@ -228,19 +248,33 @@ fn inline(
 ) -> Result<(), ConversionError> {
     for node in visible_children(paragraph, false) {
         if node.has_tag_name((W, "r")) {
-            run(out, node, warnings, images, style)?;
+            run(
+                out,
+                node,
+                warnings,
+                images,
+                style,
+                &mut references.footnotes,
+            )?;
         } else if node.has_tag_name((M, "oMath")) || node.has_tag_name((M, "oMathPara")) {
             math(out, node, math_layout, warnings)?;
         } else if node.has_tag_name((W, "hyperlink")) {
             let url = node
                 .attribute((R, "id"))
-                .and_then(|id| links.get(id).copied())
+                .and_then(|id| references.links.get(id).copied())
                 .filter(|url| crate::markdown::safe_external_link(url));
             if url.is_some() {
                 out.push('[');
             }
             for child in visible_children(node, false).filter(|n| n.has_tag_name((W, "r"))) {
-                run(out, child, warnings, images, style)?;
+                run(
+                    out,
+                    child,
+                    warnings,
+                    images,
+                    style,
+                    &mut references.footnotes,
+                )?;
             }
             if let Some(url) = url {
                 out.push_str("](");
@@ -299,6 +333,7 @@ fn run(
     warnings: &mut Vec<ConversionWarning>,
     images: &mut Option<&mut ExportImage<'_>>,
     style: RunStyle<'_, '_>,
+    footnotes: &mut Footnotes<'_, '_>,
 ) -> Result<(), ConversionError> {
     let start = out.len();
     let props = child(run, "rPr");
@@ -328,10 +363,16 @@ fn run(
                 };
                 drawing(out, node, export, warnings)?;
             }
+            "footnoteReference" => footnotes.reference(out, node, warnings)?,
+            "footnoteRef" => footnotes.after_marker = true,
+            "tab" if std::mem::take(&mut footnotes.after_marker) => continue,
             "tab" => out.push_str("&#9;"),
             "br" | "cr" => out.push_str("<br>"),
             "noBreakHyphen" => out.push('\u{2011}'),
             _ => continue,
+        }
+        if node.tag_name().name() != "footnoteRef" {
+            footnotes.after_marker = false;
         }
         check_size(out)?;
     }
@@ -473,4 +514,15 @@ fn check_size(markdown: &str) -> Result<(), ConversionError> {
         return Err(invalid("DOCX Markdown exceeds 64 MiB."));
     }
     Ok(())
+}
+
+fn hyperlinks<'a>(rels: Option<&'a Document<'_>>) -> HashMap<&'a str, &'a str> {
+    elements(rels, PACKAGE_R, "Relationship")
+        .filter(|n| {
+            n.attribute("TargetMode") == Some("External")
+                && n.attribute("Type")
+                    .is_some_and(|t| t.ends_with("/hyperlink"))
+        })
+        .filter_map(|n| Some((n.attribute("Id")?, n.attribute("Target")?)))
+        .collect()
 }

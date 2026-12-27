@@ -33,7 +33,7 @@
 | **PDF** | Native text and structure; OCR for scanned pages |
 | **DjVu** | Embedded text; OCR for scanned pages |
 | **PPTX** | Slide text, lists, tables, cached chart data and speaker notes |
-| **DOCX** | Headings, lists, tables, links and formulas; optional PNG export |
+| **DOCX** | Headings, lists, tables, links, formulas and footnotes; optional PNG export |
 | **ODT** | Text, lists, tables, styles and formulas; optional PNG export |
 | **EPUB** | Book content in reading order |
 | **HTML** | Headings, lists, links, code and tables |
