@@ -17,15 +17,19 @@ PRs, reviews, issues, comments, documentation or code.
 ## Issues
 
 Check for an existing issue first. Use the [issue template](.github/ISSUE_TEMPLATE/issue.md)
-and give each issue one outcome and a short title. Describe the problem, its
-impact and how to check the fix. For conversion bugs, include the format,
-x2md version, a small shareable input, and expected and actual Markdown.
+and give each issue one outcome and a short title. Describe the problem and its
+impact. Under **Done when**, explain how to verify the result. Keep proposed
+solutions separate from these requirements.
+
+For conversion bugs, include the format, x2md version, a small shareable input,
+and expected and actual Markdown.
 Keep credentials and private content out of samples and logs.
 Report security vulnerabilities privately to a maintainer.
 
 Add one type label: `bug`, `feature`, `maintenance`, `docs` or `question`.
 Add `ci` for CI/tooling work and `good first issue` for small, self-contained tasks.
 Close duplicates and declined issues with the matching close reason.
+Link duplicates to the original issue.
 
 ## Branches
 
@@ -119,11 +123,19 @@ Do not use it to find fixtures or generate tests.
 
 ## Pull requests
 
-Use `#<issue_number>: <action>` as the title when linked to an issue, for example
-`#10: stream UTF-8 text files as Markdown`. Use the
-[PR template](.github/pull_request_template.md) to explain the problem, change
-and checks. Add migration steps for breaking changes and `Closes #<number>`
-when the PR completes an issue. Update the description and docs as the code changes.
+Target `main`. For issue work, use the same title format as a commit, for example
+`#10: stream UTF-8 text files as Markdown`. Use the [PR template](.github/pull_request_template.md)
+to explain the problem, the change and how you checked it. Mention any checks
+you skipped. Include migration steps for breaking changes. Keep the description
+and docs up to date as the PR changes.
+
+End the PR description with `Closes #<number>` for each completed issue, one
+per line. GitHub closes these issues on merge into `main`. A number in the
+title alone does not close an issue.
+
+Use `Refs #<number>` for related issues or partial work. For example, a PR
+that completes test coverage for #10 and exposes a bug tracked in #11
+should use `Refs #11` and `Closes #10`.
 
 Open work in progress as a draft. When ready, mark it ready for review;
 GitHub automatically requests reviews from code owners. After addressing
@@ -150,6 +162,7 @@ still need attention. Open a separate issue for work outside the PR's scope.
 
 ### Review checklist
 
+- Each issue marked `Closes` meets all its **Done when** criteria.
 - The PR explains changes to the public API or format behavior.
 - Errors say what failed and where, without private document content.
 - New behavior has a test.

@@ -10,4 +10,7 @@
 
 <!-- List checks and results, including anything not run. State what tests cover. -->
 
-<!-- Link the issue. Use Closes #<number> if this PR completes it. -->
+<!-- Add issue numbers after #. Use Refs for partial or related work.
+     Use Closes once per completed issue. Delete unused lines. -->
+Refs #
+Closes #
