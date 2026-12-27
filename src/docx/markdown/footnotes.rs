@@ -6,14 +6,15 @@ use crate::conversion::warn;
 use crate::markdown::escape_paragraph_start;
 use crate::package::invalid;
 use crate::{ConversionError, ConversionWarning};
-use roxmltree::{Document, Node};
+use roxmltree::{Document, Node, NodeId};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write;
 
 #[derive(Default)]
 pub(super) struct Footnotes<'a, 'i> {
-    definitions: HashMap<&'a str, Node<'a, 'i>>,
-    numbers: HashMap<&'a str, usize>,
+    definitions: HashMap<Cow<'a, str>, Node<'a, 'i>>,
+    numbers: HashMap<NodeId, usize>,
     pub(super) used: Vec<Node<'a, 'i>>,
     pub(super) after_marker: bool,
 }
@@ -29,7 +30,7 @@ impl<'a, 'i> Footnotes<'a, 'i> {
         for node in elements(document, W, "footnote")
             .filter(|n| n.attribute((W, "type")).is_none_or(|kind| kind == "normal"))
         {
-            if let Some(id) = node.attribute((W, "id"))
+            if let Some(id) = node.attribute((W, "id")).and_then(decimal_id)
                 && notes.definitions.insert(id, node).is_some()
             {
                 return Err(invalid("Duplicate DOCX footnote id in word/footnotes.xml."));
@@ -44,9 +45,10 @@ impl<'a, 'i> Footnotes<'a, 'i> {
         node: Node<'_, '_>,
         warnings: &mut Vec<ConversionWarning>,
     ) -> Result<(), ConversionError> {
-        let Some((id, &definition)) = node
+        let Some(&definition) = node
             .attribute((W, "id"))
-            .and_then(|id| self.definitions.get_key_value(id))
+            .and_then(decimal_id)
+            .and_then(|id| self.definitions.get(id.as_ref()))
         else {
             out.push_str(r"\[Footnote unavailable\]");
             warn(
@@ -56,7 +58,7 @@ impl<'a, 'i> Footnotes<'a, 'i> {
             );
             return check_size(out);
         };
-        let number = *self.numbers.entry(id).or_insert_with(|| {
+        let number = *self.numbers.entry(definition.id()).or_insert_with(|| {
             self.used.push(definition);
             self.used.len()
         });
@@ -115,4 +117,26 @@ pub(super) fn append(
         }
     }
     Ok(())
+}
+
+fn decimal_id(value: &str) -> Option<Cow<'_, str>> {
+    // ST_DecimalNumber is an XML integer, without a machine-integer size limit.
+    let value = value.trim_matches([' ', '\t', '\r', '\n']);
+    let (negative, digits) = match value.strip_prefix('-') {
+        Some(digits) => (true, digits),
+        None => (false, value.strip_prefix('+').unwrap_or(value)),
+    };
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let significant = digits.trim_start_matches('0');
+    if significant.is_empty() {
+        Some(Cow::Borrowed("0"))
+    } else if !negative {
+        Some(Cow::Borrowed(significant))
+    } else if significant.len() == digits.len() {
+        Some(Cow::Borrowed(value))
+    } else {
+        Some(Cow::Owned(format!("-{significant}")))
+    }
 }

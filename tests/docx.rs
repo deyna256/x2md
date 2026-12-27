@@ -771,3 +771,65 @@ fn skips_only_the_tab_after_a_visible_footnote_marker() {
     );
     assert!(doc.report.warnings.is_empty());
 }
+
+#[test]
+fn matches_equivalent_decimal_footnote_ids() {
+    for (definition, reference) in [
+        ("2", "02"),
+        ("2", "+2"),
+        ("  +0002  ", "2"),
+        ("-02", "-2"),
+        ("-0", "+000"),
+        ("+0009223372036854775808123", "9223372036854775808123"),
+    ] {
+        let notes = format!(
+            r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="{definition}"><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+        );
+        let body = format!(
+            r#"<w:p><w:r><w:t>Body</w:t><w:footnoteReference w:id="{reference}"/></w:r></w:p>"#
+        );
+        let bytes = docx(&body, &[("word/footnotes.xml", &notes)]);
+        let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+        assert_eq!(
+            doc.markdown, "Body[^1]\n\n[^1]: Note\n",
+            "definition={definition}, reference={reference}"
+        );
+        assert!(doc.report.warnings.is_empty());
+    }
+}
+
+#[test]
+fn reuses_numbers_for_equivalent_decimal_footnote_ids() {
+    let notes = format!(
+        r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="02"><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+    );
+    let bytes = docx(
+        r#"<w:p><w:r><w:t>Body</w:t><w:footnoteReference w:id="2"/><w:footnoteReference w:id="+2"/><w:footnoteReference w:id="0002"/></w:r></w:p>"#,
+        &[("word/footnotes.xml", &notes)],
+    );
+    let doc = convert(bytes.as_slice(), FileFormat::Docx, Ocr::default()).unwrap();
+    assert_eq!(doc.markdown, "Body[^1][^1][^1]\n\n[^1]: Note\n");
+    assert!(doc.report.warnings.is_empty());
+}
+
+#[test]
+fn rejects_duplicate_decimal_footnote_ids_without_partial_output() {
+    for (first, second) in [("2", "02"), ("+2", "2"), ("-02", "-2"), ("-0", "+00")] {
+        let notes = format!(
+            r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="{first}"><w:p/></w:footnote><w:footnote w:id="{second}"><w:p/></w:footnote></w:footnotes>"#
+        );
+        let bytes = docx("", &[("word/footnotes.xml", &notes)]);
+        let mut output = b"existing output".to_vec();
+        let err = convert_to(
+            bytes.as_slice(),
+            FileFormat::Docx,
+            Ocr::default(),
+            &mut output,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err,ConversionError::InvalidDocument(ref s) if s.contains("Duplicate DOCX footnote id"))
+        );
+        assert_eq!(output, b"existing output");
+    }
+}
