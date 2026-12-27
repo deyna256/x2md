@@ -32,6 +32,10 @@ jobs:
         with:
           just-version: '1.59.0'
       - run: rustup component add clippy
+      - name: Install PDF rendering tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Check PDF renderer
+        run: pdftoppm -v
       - run: just lint test-release
       - if: ${{ !inputs.wheels }}
         run: just test
@@ -87,6 +91,23 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
           just-version: '1.59.0'
+      - name: Install PDF rendering tools on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install PDF rendering tools on macOS
+        if: runner.os == 'macOS'
+        run: brew install poppler
+      - name: Install PDF rendering tools on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install poppler --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $renderers = @(Get-ChildItem -Path "$env:ChocolateyInstall/lib/poppler" -Filter pdftoppm.exe -Recurse -File -ErrorAction Stop)
+          if ($renderers.Count -ne 1) { throw "Expected one pdftoppm.exe, found $($renderers.Count)" }
+          Add-Content -Path $env:GITHUB_PATH -Value $renderers[0].DirectoryName
+      - name: Check PDF renderer
+        run: pdftoppm -v
       - name: Test the installed wheel
         working-directory: package/bindings/python
         env:
